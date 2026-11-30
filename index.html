@@ -1463,6 +1463,8 @@ body:has(.modal-overlay) .hamburger-btn{ display:none; }
 .rec-vezes{ font-size:11.5px; font-weight:700; color:#a86a12; background:#fbf0dc; border-radius:999px; padding:2px 8px; white-space:nowrap; align-self:flex-start; }
 .rec-evol{ margin-top:6px; padding:8px 10px; border-radius:10px; background:#f7f9f5; font-size:12px; color:#3d5c48; line-height:1.6; }
 .rec-cinza{ color:#8a9a91; }
+.rec-periodo{ font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:#fff; background:#d9a21b; border-radius:999px; padding:1px 6px; margin-right:2px; vertical-align:1px; }
+.rec-resumo{ margin:2px 0 4px; font-size:13px; color:#3d5c48; }
 .trx-nav button:last-child:nth-child(odd){ grid-column:1/-1; }
 .trx-chip.rpe{ background:#e4efd9; color:#2f6b3a; }
 .trx-pront{ border-radius:16px; border:1px solid #cfe3c6; background:#f2f8ee; padding:12px 14px; display:flex; flex-direction:column; gap:8px; margin:14px 0 0; }
@@ -6363,7 +6365,7 @@ function submitPerfil() {
 /* ===================== templates ===================== */
 // Versão exibida no menu, na tela de login e em "Sobre o App" (mesmo padrão do Custódia Digital e do app
 // do escritório). Atualizar junto com o CACHE_NAME do sw.js a cada versão publicada.
-const APP_VERSAO = "2.59";
+const APP_VERSAO = "2.61";
 const APP_VERSAO_DATA = "21/11/2026";
 const DEV = { nome: "EFS Technology", lema: "Soluções digitais sob medida", tel: "83 9 99944-7957", wa: "5583999447957", email: "efstechnology.app@gmail.com" };
 function authVersaoTemplate() {
@@ -7124,6 +7126,19 @@ function rmsDoTreino(t) {
 // elevação de pernas). Neles o recorde é o número de REPETIÇÕES numa série. Barra fixa ASSISTIDA (graviton)
 // usa a carga da máquina, então continua por força.
 const EXERCICIO_PESO_CORPO_RX = /\b(barra fixa(?! assistida)|flex(a|ã)o de bra(c|ç)o|eleva(c|ç)(a|ã)o de pernas|abdominal|paralelas?|mergulho|prancha|burpee)/i;
+// v2.60 (pedido do usuário): recorde de musculação = MAIOR CARGA já usada no exercício (não mais força
+// estimada). Maior carga do treino por exercício; empate de carga fica com a série de mais repetições.
+function cargasDoTreino(t) {
+  const out = {};
+  (t.gruposMusculares || []).forEach((g) => (g.exercicios || []).forEach((e) => {
+    const peso = Number(e.peso);
+    if (!(peso > 0)) return;
+    const reps = Number(e.repeticoes) || 0;
+    const o = out[e.exercicio];
+    if (!o || peso > o.peso || (peso === o.peso && reps > o.reps)) out[e.exercicio] = { peso: peso, reps: reps, series: e.series, grupo: g.grupo };
+  }));
+  return out;
+}
 function exercicioPesoCorpo(nome) { return EXERCICIO_PESO_CORPO_RX.test(String(nome || "")); }
 // v2.58 (pedido do usuário): nos exercícios com o peso do corpo, o campo de peso já vem com o ÚLTIMO peso
 // registrado no dia do treino (Medidas e Aferições → Peso); sem peso nesse dia, o mais recente anterior.
@@ -7155,12 +7170,12 @@ function recordesDoTreino(t) {
   const anteriores = state.treinos.filter((x) => x.id !== t.id && treinoAntesDe(x, t));
   const out = [];
   if (t.esporte === "Musculação") {
-    const atual = rmsDoTreino(t);
+    const atual = cargasDoTreino(t);
     Object.keys(atual).forEach((nome) => {
       if (exercicioPesoCorpo(nome)) return;
       let melhor = null;
-      anteriores.forEach((x) => { if (x.esporte !== "Musculação") return; const r = rmsDoTreino(x)[nome]; if (r && (melhor == null || r.rm > melhor)) melhor = r.rm; });
-      if (melhor != null && atual[nome].rm > melhor + 0.05) out.push({ tipo: "forca", nome: nome, valor: atual[nome].rm, antes: melhor });
+      anteriores.forEach((x) => { if (x.esporte !== "Musculação") return; const r = cargasDoTreino(x)[nome]; if (r && (melhor == null || r.peso > melhor)) melhor = r.peso; });
+      if (melhor != null && atual[nome].peso > melhor + 0.05) out.push({ tipo: "forca", nome: nome, valor: atual[nome].peso, antes: melhor, reps: atual[nome].reps });
     });
     const repsAtual = repsDoTreino(t);
     Object.keys(repsAtual).forEach((nome) => {
@@ -7185,7 +7200,7 @@ function recordesDoTreino(t) {
 }
 function textoRecorde(r) {
   if (r.tipo === "reps") return r.nome + ": " + r.valor + " repetições numa série (antes " + r.antes + ")";
-  if (r.tipo === "forca") return r.nome + ": força estimada " + formatNumber(r.valor, 1) + " kg (antes " + formatNumber(r.antes, 1) + ")";
+  if (r.tipo === "forca") return r.nome + ": maior carga, " + formatNumber(r.valor, r.valor % 1 ? 1 : 0) + " kg" + (r.reps ? " × " + r.reps : "") + " (antes " + formatNumber(r.antes, r.antes % 1 ? 1 : 0) + " kg)";
   if (r.tipo === "distancia") return r.nome + ": maior distância, " + formatNumber(r.valor, 1) + " km (antes " + formatNumber(r.antes, 1) + ")";
   return r.nome + ": melhor pace, " + formatarPace(r.valor) + " (antes " + formatarPace(r.antes) + ")";
 }
@@ -7197,19 +7212,22 @@ function avisarRecordesDoTreino(t) {
 // ===== Recordes: etiqueta que diz o que foi, comparação e quadro de melhores desempenhos (v2.57) =====
 function recTitulo(r) { return r.tipo === "distancia" ? "Maior distância" : r.tipo === "pace" ? "Melhor pace" : r.nome; }
 function recValorTxt(tipo, v) {
-  if (tipo === "forca") return formatNumber(v, 1) + " kg";
+  if (tipo === "forca") return formatNumber(v, v % 1 ? 1 : 0) + " kg";
   if (tipo === "distancia") return formatNumber(v, 1) + " km";
   if (tipo === "reps") return v + (v === 1 ? " repetição" : " repetições");
   return formatarPace(v);
 }
+// Valor do recorde como foi feito: na musculação, carga × repetições ("60 kg × 8").
+function recValorFeito(r) { return recValorTxt(r.tipo, r.valor) + (r.tipo === "forca" && r.reps ? " × " + r.reps : ""); }
 function recGanhoTxt(r) {
   if (r.tipo === "pace") { const sTot = Math.round((r.antes - r.valor) * 60); return "−" + Math.floor(sTot / 60) + ":" + String(sTot % 60).padStart(2, "0") + "/km"; }
   if (r.tipo === "reps") return "+" + (r.valor - r.antes) + " rep.";
-  return "+" + formatNumber(r.valor - r.antes, 1) + (r.tipo === "forca" ? " kg" : " km");
+  const dif = r.valor - r.antes;
+  return "+" + formatNumber(dif, r.tipo === "forca" && Math.abs(dif - Math.round(dif)) < 0.05 ? 0 : 1) + (r.tipo === "forca" ? " kg" : " km");
 }
 // Valor de um treino numa "chave" de recorde (null se o treino não tem esse dado).
 function recValorDoTreino(tipo, nome, t) {
-  if (tipo === "forca") { if (t.esporte !== "Musculação") return null; const r = rmsDoTreino(t)[nome]; return r ? r.rm : null; }
+  if (tipo === "forca") { if (t.esporte !== "Musculação") return null; const r = cargasDoTreino(t)[nome]; return r ? r.peso : null; }
   if (tipo === "reps") { if (t.esporte !== "Musculação") return null; const r = repsDoTreino(t)[nome]; return r ? r.reps : null; }
   if (t.esporte !== nome || !t.distanciaKm) return null;
   if (tipo === "distancia") return Number(t.distanciaKm);
@@ -7241,7 +7259,7 @@ function recDataDoAnterior(r, t) {
   return dono;
 }
 function recDetalheSessao(tipo, nome, t) {
-  if (tipo === "forca") { const s = rmsDoTreino(t)[nome]; return s ? (s.series || 1) + "×" + s.reps + " · " + formatNumber(s.peso, 0) + " kg" : ""; }
+  if (tipo === "forca") { const s = cargasDoTreino(t)[nome]; return s ? (s.series || 1) + "×" + s.reps + " · " + formatNumber(s.peso, s.peso % 1 ? 1 : 0) + " kg" : ""; }
   if (tipo === "reps") { const s = repsDoTreino(t)[nome]; return s ? (s.series || 1) + "×" + s.reps : ""; }
   if (tipo === "distancia") return formatarDuracao(t.duracaoMin);
   return formatNumber(t.distanciaKm, 2) + " km";
@@ -7264,19 +7282,19 @@ function recordeTreinoModalTemplate() {
   const cabecalhos = recs.map((r) => {
     const ant = recDataDoAnterior(r, t);
     const pct = r.tipo === "distancia" || r.tipo === "forca" ? " (+" + Math.round(((r.valor - r.antes) / r.antes) * 100) + "%)" : "";
-    return '<div class="guia-momento atual"><div class="guia-momento-head"><span>' + esc(recTitulo(r)) + ": " + recValorTxt(r.tipo, r.valor) + '</span><span class="guia-aqui">Recorde</span></div>' +
+    return '<div class="guia-momento atual"><div class="guia-momento-head"><span>' + esc(recTitulo(r)) + ": " + recValorFeito(r) + '</span><span class="guia-aqui">Recorde</span></div>' +
       '<p class="guia-linha">Antes: ' + recValorTxt(r.tipo, r.antes) + (ant ? " em " + dm(ant.date) : "") + " · <b>" + recGanhoTxt(r) + "</b>" + pct + "</p></div>";
   }).join("");
   let corpo = "";
   if (t.esporte === "Musculação") {
     corpo = recs.map((r) => {
       const hist = state.treinos.filter((x) => recValorDoTreino(r.tipo, r.nome, x) != null && !treinoAntesDe(t, x)).sort((a, b) => (treinoAntesDe(a, b) ? 1 : -1)).slice(0, 6);
-      const linhas = hist.map((x) => '<tr class="' + (x.id === t.id ? "atual" : "") + '"><td>' + dm(x.date) + " " + esc(x.horaInicio || "") + "</td><td>" + recDetalheSessao(r.tipo, r.nome, x) + "</td><td" + (x.id === t.id ? ' class="pr"' : "") + ">" +
-        (r.tipo === "reps" ? recValorDoTreino(r.tipo, r.nome, x) + " rep." : formatNumber(recValorDoTreino(r.tipo, r.nome, x), 1) + " kg") + (x.id === t.id ? " 🏆" : "") + "</td></tr>").join("");
+      const linhas = hist.map((x) => '<tr class="' + (x.id === t.id ? "atual" : "") + '"><td>' + dm(x.date) + " " + esc(x.horaInicio || "") + "</td><td>" + (r.tipo === "forca" ? (cargasDoTreino(x)[r.nome].series || 1) + "×" + cargasDoTreino(x)[r.nome].reps : recDetalheSessao(r.tipo, r.nome, x)) + "</td><td" + (x.id === t.id ? ' class="pr"' : "") + ">" +
+        (r.tipo === "reps" ? recValorDoTreino(r.tipo, r.nome, x) + " rep." : recValorTxt("forca", recValorDoTreino(r.tipo, r.nome, x))) + (x.id === t.id ? " 🏆" : "") + "</td></tr>").join("");
       return '<div class="rec-h">' + esc(r.nome) + " <small>" + recGanhoTxt(r) + " sobre o recorde anterior</small></div>" +
-        '<table class="rec-tab"><tr><th>Dia · hora</th><th>' + (r.tipo === "reps" ? "Séries × reps" : "Séries × reps · carga") + "</th><th>" + (r.tipo === "reps" ? "Melhor série" : "Força est.") + "</th></tr>" + linhas + "</table>";
+        '<table class="rec-tab"><tr><th>Dia · hora</th><th>' + "Séries × reps</th><th>" + (r.tipo === "reps" ? "Melhor série" : "Carga") + "</th></tr>" + linhas + "</table>";
     }).join("") +
-    '<p class="rec-nota">Força estimada = carga que você levantaria 1 vez (fórmula de Epley, a partir de carga × repetições). Exercícios com o peso do corpo (barra fixa, flexão, elevação de pernas, abdominais) contam o recorde em repetições numa série.</p>';
+    '<p class="rec-nota">Recorde = maior carga já usada no exercício (a mesma carga com mais repetições conta como "igualou"). Exercícios com o peso do corpo (barra fixa, flexão, elevação de pernas, abdominais) contam o recorde em repetições numa série.</p>';
   } else {
     const mesmos = state.treinos.filter((x) => x.esporte === t.esporte && x.distanciaKm && !treinoAntesDe(t, x)).sort((a, b) => (treinoAntesDe(a, b) ? 1 : -1)).slice(0, 8);
     const comPace = mesmos.filter((x) => x.id !== t.id && x.paceMinPorKm && Number(x.distanciaKm) >= 3);
@@ -7313,20 +7331,21 @@ function recordeChipsHtml(t) {
   if (!recs.length) return { chip: "", lista: "" };
   if (recs.length === 1) {
     const r = recs[0];
-    return { chip: '<button type="button" class="trx-chip pr rec-chip-btn" onclick="event.stopPropagation(); acaoAbrirRecordeTreino(\'' + t.id + '\')">🏆 ' + esc(recTitulo(r)) + " · " + recValorTxt(r.tipo, r.valor) + " (" + recGanhoTxt(r) + ")</button>", lista: "" };
+    return { chip: '<button type="button" class="trx-chip pr rec-chip-btn" onclick="event.stopPropagation(); acaoAbrirRecordeTreino(\'' + t.id + '\')">🏆 ' + esc(recTitulo(r)) + " · " + recValorFeito(r) + " (" + recGanhoTxt(r) + ")</button>", lista: "" };
   }
   const aberto = state.recordesAbertos && state.recordesAbertos[t.id];
   return {
     chip: '<button type="button" class="trx-chip pr rec-chip-btn" onclick="event.stopPropagation(); acaoAlternarRecordesTreino(\'' + t.id + '\')">🏆 ' + recs.length + " recordes " + (aberto ? "▴" : "▾") + "</button>",
-    lista: aberto ? '<div class="rec-lista">' + recs.map((r) => "<div><b>" + esc(recTitulo(r)) + "</b>: " + recValorTxt(r.tipo, r.valor) + " (antes " + recValorTxt(r.tipo, r.antes) + ")</div>").join("") +
+    lista: aberto ? '<div class="rec-lista">' + recs.map((r) => "<div><b>" + esc(recTitulo(r)) + "</b>: " + recValorFeito(r) + " (antes " + recValorTxt(r.tipo, r.antes) + ")</div>").join("") +
       '<div style="text-align:right;margin-top:4px"><button type="button" class="rec-link" onclick="event.stopPropagation(); acaoAbrirRecordeTreino(\'' + t.id + '\')">Comparar com os últimos treinos ›</button></div></div>' : "",
   };
 }
 // Quadro "Melhores desempenhos" da Análise de treinos -- sempre TODO o histórico (independe do período do
 // relatório); só entram os exercícios/provas com pelo menos 1 recorde depois do 1º registro (pedido do usuário).
 function acaoAlternarRecordeQuadro(chave) { state.recordeQuadroAberto = state.recordeQuadroAberto === chave ? null : chave; render(); }
-function trxRecordesHtml(todosAbertos) {
-  const dm = (d) => dataCurta(d).slice(0, 5);
+// filtro (opcional, v2.61 -- Análise por esporte): { esporte, de, ate }. Só aquele esporte; o que teve
+// recorde DENTRO do período ganha a etiqueta "no período" e vem primeiro; o resto do histórico vem abaixo.
+function recordesItens() {
   const chaves = {};
   state.treinos.forEach((t) => recordesDoTreino(t).forEach((r) => { chaves[r.tipo + "|" + r.nome] = r; }));
   const itens = Object.keys(chaves).map((k) => {
@@ -7335,19 +7354,39 @@ function trxRecordesHtml(todosAbertos) {
     const ult = recs[recs.length - 1];
     const empates = h.eventos.filter((e) => e.tipo === "igual").length;
     let grupo = "";
-    if (r.tipo === "forca") { const s = rmsDoTreino(ult.t)[r.nome]; grupo = s ? s.grupo : ""; }
+    if (r.tipo === "forca") { const s = cargasDoTreino(ult.t)[r.nome]; grupo = s ? s.grupo : ""; }
     if (r.tipo === "reps") { const s = repsDoTreino(ult.t)[r.nome]; grupo = s ? s.grupo : ""; }
     return { chave: k, r: r, h: h, recs: recs, ult: ult, empates: empates, esporte: r.tipo === "forca" || r.tipo === "reps" ? "Musculação" : r.nome, grupo: grupo || "Outros" };
   });
-  if (!itens.length) return '<p class="rel-vazio">Ainda não há recordes: eles aparecem quando você supera um resultado já registrado.</p>';
+  return itens;
+}
+function trxRecordesHtml(todosAbertos, filtro) {
+  const dm = (d) => dataCurta(d).slice(0, 5);
+  let itens = recordesItens();
+  if (filtro) itens = itens.filter((x) => x.esporte === filtro.esporte);
+  const noPeriodo = (x) => !!filtro && x.recs.some((e) => e.t.date >= filtro.de && e.t.date <= filtro.ate);
+  if (!itens.length) return '<p class="rel-vazio">Ainda não há recordes' + (filtro ? " de " + esc(filtro.esporte.toLowerCase()) : "") + ": eles aparecem quando você supera um resultado já registrado.</p>";
   const linha = (x) => {
     const aberto = todosAbertos || state.recordeQuadroAberto === x.chave;
-    const evol = aberto ? '<div class="rec-evol"><b>Evolução:</b> ' + recValorTxt(x.r.tipo, x.h.base.valor) + ' <span class="rec-cinza">(1º registro, ' + dm(x.h.base.t.date) + ")</span>" +
-      x.h.eventos.map((e) => (e.tipo === "recorde" ? " → <b>" + recValorTxt(x.r.tipo, e.valor) + "</b>" : " · igualou " + recValorTxt(x.r.tipo, e.valor)) + ' <span class="rec-cinza">(' + dm(e.t.date) + (e.t.horaInicio ? " " + esc(e.t.horaInicio) : "") + ")</span>").join("") + "</div>" : "";
-    return '<div class="rec-row" onclick="acaoAlternarRecordeQuadro(\'' + esc(x.chave).replace(/'/g, "") + '\')"><div class="rec-row-top"><span><b>' + esc(recTitulo(x.r)) + "</b> " + recValorTxt(x.r.tipo, x.h.melhor) + "</span>" +
+    const vt = (t, v) => recValorTxt(x.r.tipo, v) + (x.r.tipo === "forca" && cargasDoTreino(t)[x.r.nome] ? " × " + cargasDoTreino(t)[x.r.nome].reps : "");
+    const evol = aberto ? '<div class="rec-evol"><b>Evolução:</b> ' + vt(x.h.base.t, x.h.base.valor) + ' <span class="rec-cinza">(1º registro, ' + dm(x.h.base.t.date) + ")</span>" +
+      x.h.eventos.map((e) => (e.tipo === "recorde" ? " → <b>" + vt(e.t, e.valor) + "</b>" : " · igualou " + vt(e.t, e.valor)) + ' <span class="rec-cinza">(' + dm(e.t.date) + (e.t.horaInicio ? " " + esc(e.t.horaInicio) : "") + ")</span>").join("") + "</div>" : "";
+    return '<div class="rec-row" onclick="acaoAlternarRecordeQuadro(\'' + esc(x.chave).replace(/'/g, "") + '\')"><div class="rec-row-top"><span>' + (noPeriodo(x) ? '<span class="rec-periodo">no período</span> ' : "") + "<b>" + esc(recTitulo(x.r)) + "</b> " + recValorTxt(x.r.tipo, x.h.melhor) + (x.r.tipo === "forca" && cargasDoTreino(x.ult.t)[x.r.nome] ? " × " + cargasDoTreino(x.ult.t)[x.r.nome].reps : "") + "</span>" +
       '<span class="rec-vezes">🏆 ' + x.recs.length + "×" + (x.empates ? " · = " + x.empates + "×" : "") + " " + (aberto ? "▴" : "▾") + "</span></div>" +
-      '<div class="rec-row-sub">' + dm(x.ult.t.date) + (x.ult.t.horaInicio ? " às " + esc(x.ult.t.horaInicio) : "") + " · " + recDetalheSessao(x.r.tipo, x.r.nome, x.ult.t) + "</div>" + evol + "</div>";
+      '<div class="rec-row-sub">' + (filtro && x.esporte === "Musculação" ? esc(x.grupo) + " · " : "") + dm(x.ult.t.date) + (x.ult.t.horaInicio ? " às " + esc(x.ult.t.horaInicio) : "") + " · " + recDetalheSessao(x.r.tipo, x.r.nome, x.ult.t) + "</div>" + evol + "</div>";
   };
+  if (filtro) {
+    // Análise por esporte: "no período" primeiro, depois o resto do histórico (sem cabeçalho de esporte).
+    const ordem = (a, b) => (b.ult.t.date < a.ult.t.date ? -1 : b.ult.t.date > a.ult.t.date ? 1 : 0);
+    const dentro = itens.filter(noPeriodo).sort(ordem), fora = itens.filter((x) => !noPeriodo(x)).sort(ordem);
+    return (dentro.length ? dentro.map(linha).join("") : '<p class="rec-nota" style="margin-top:0">Nenhum recorde novo neste período.</p>') +
+      // Pra não esticar a análise: o resto do histórico fica recolhido quando já há recordes no período.
+      (fora.length ? (dentro.length && !state.recordesOutrosAbertos
+        ? '<button type="button" class="rec-link" style="margin-top:8px" onclick="state.recordesOutrosAbertos = true; render();">Ver os outros ' + fora.length + (fora.length === 1 ? " recorde" : " recordes") + " do histórico ▾</button>"
+        : '<div class="rec-grupo">' + (dentro.length ? "Outros recordes do histórico" : "Seus recordes do histórico") + "</div>" + fora.map(linha).join("") +
+          (dentro.length ? '<button type="button" class="rec-link" style="margin-top:6px" onclick="state.recordesOutrosAbertos = false; render();">Recolher ▴</button>' : "")) : "") +
+      '<p class="rec-nota">' + (filtro.esporte === "Musculação" ? 'Recorde = maior carga já usada no exercício (mesma carga com mais repetições conta como "igualou"); exercícios com o peso do corpo contam repetições numa série.' : "Pace só conta em treinos de 3 km ou mais.") + " Toque numa linha pra ver a evolução.</p><div style='height:10px'></div>";
+  }
   const esportes = Array.from(new Set(itens.map((x) => x.esporte))).sort((a, b) => (a === "Musculação" ? 1 : b === "Musculação" ? -1 : a.localeCompare(b)));
   let html = '<p class="rec-nota" style="margin-top:0">Seus melhores resultados em <b>todo o histórico</b> (não só no período do relatório). "🏆 3×" = vezes que você bateu o recorde; "= 2×" = vezes que igualou sem superar. Toque numa linha pra ver cada dia.</p>';
   esportes.forEach((esp) => {
@@ -7359,7 +7398,7 @@ function trxRecordesHtml(todosAbertos) {
       grupos.forEach((g) => { html += '<div class="rec-grupo">' + esc(g) + "</div>" + doEsp.filter((x) => x.grupo === g).sort((a, b) => b.recs.length - a.recs.length).map(linha).join(""); });
     } else html += doEsp.sort((a, b) => (a.r.tipo === "distancia" ? -1 : 1)).map(linha).join("");
   });
-  html += '<p class="rec-nota">Força estimada pela fórmula de Epley (carga × repetições). Exercícios com o peso do corpo contam repetições numa série. Pace só conta em treinos de 3 km ou mais.</p>';
+  html += '<p class="rec-nota">Musculação: recorde = maior carga já usada no exercício (mesma carga com mais repetições conta como "igualou"). Exercícios com o peso do corpo contam repetições numa série. Pace só conta em treinos de 3 km ou mais.</p>';
   return html;
 }
 // Chips do treino na lista de hoje/histórico: esforço e carga, rolas e recordes.
@@ -8404,6 +8443,8 @@ function analiseEsportivaTemplateParaEsporte(e) {
 function analiseTreinoConclusaoEsporteTemplate(e) {
   const paragrafosNutri = [analiseTreinoParagrafoEvolucao(e), analiseTreinoParagrafoConsumo(e), analiseTreinoParagrafoProjecao(e)].filter(Boolean);
   const esportiva = analiseEsportivaTemplateParaEsporte(e);
+  // Frase dos recordes do período (ver recordesEsporteFrase()) -- entra nas conclusões esportivas.
+  const recFrase = e.recFrase ? "<p>" + e.recFrase + "</p>" : "";
   const badgeNutri = analiseTreinoBadgeNutricional(e);
   const nota = '<p class="imc-empty analise-consumo-disclaimer">Essa é uma análise local, a partir dos treinos que você mesmo registrou -- não substitui orientação de um educador físico ou profissional de saúde, principalmente se você tiver alguma condição específica.</p>';
   return '' +
@@ -8413,8 +8454,8 @@ function analiseTreinoConclusaoEsporteTemplate(e) {
     (esportiva && esportiva.paragrafos.length ? '' +
       '<div class="analise-treino-divisor"></div>' +
       '<h3 class="analise-treino-subsecao-titulo">Esportivas ' + analiseTreinoBadgeTemplate(esportiva.estado, esportiva.badgeTexto) + "</h3>" +
-      esportiva.paragrafos.map((p) => "<p>" + p + "</p>").join("")
-      : "") +
+      esportiva.paragrafos.map((p) => "<p>" + p + "</p>").join("") + recFrase
+      : recFrase ? '<div class="analise-treino-divisor"></div><h3 class="analise-treino-subsecao-titulo">Esportivas</h3>' + recFrase : "") +
     nota;
 }
 // Gráfico de linha (kcal queimada por treino, no período) -- mesma geometria de evolucaoLineChartSvg(),
@@ -8437,10 +8478,15 @@ function analiseTreinoLineChartSvg(registros, esporte) {
   const coords = registros.map((r, i) => [x(i), y(r.caloriasQueimadas || 0)]);
   const pathD = coords.map((c, i) => (i === 0 ? "M" : "L") + c[0].toFixed(1) + "," + c[1].toFixed(1)).join(" ");
   const areaD = pathD + " L" + coords[coords.length - 1][0].toFixed(1) + "," + (PAD_T + innerH) + " L" + coords[0][0].toFixed(1) + "," + (PAD_T + innerH) + " Z";
+  let algumRecorde = false;
   const pontosSvg = coords.map((c, i) => {
     const r = registros[i];
-    const rotulo = esc(dataCurta(r.date)) + ": " + formatNumber(r.caloriasQueimadas || 0, 0) + " kcal";
-    return '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="4" fill="' + cor + '" stroke="#fff" stroke-width="2" style="cursor:pointer" onclick="acaoAbrirDetalheDiaAnaliseTreino(' + r.id + ')"><title>' + rotulo + "</title></circle>";
+    const recs = recordesDoTreino(r);
+    if (recs.length) algumRecorde = true;
+    const rotulo = esc(dataCurta(r.date)) + ": " + formatNumber(r.caloriasQueimadas || 0, 0) + " kcal" + (recs.length ? " · 🏆 " + esc(recs.map((x) => recTitulo(x)).join(", ")) : "");
+    // Treino com recorde: ponto dourado maior (toque abre o detalhe, que mostra o recorde e a comparação).
+    return (recs.length ? '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="8" fill="#e0a526" opacity="0.25"/>' : "") +
+      '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="' + (recs.length ? 5.5 : 4) + '" fill="' + (recs.length ? "#d9a21b" : cor) + '" stroke="#fff" stroke-width="2" style="cursor:pointer" onclick="acaoAbrirDetalheDiaAnaliseTreino(' + r.id + ')"><title>' + rotulo + "</title></circle>";
   }).join("");
   return '' +
     '<svg class="evolucao-chart" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="Kcal queimada em cada treino de ' + esc(esporte) + ' no período">' +
@@ -8452,7 +8498,7 @@ function analiseTreinoLineChartSvg(registros, esporte) {
       '<text x="' + PAD_L + '" y="' + (H - 4) + '" class="evolucao-chart-axis-label">' + esc(dataCurta(registros[0].date)) + "</text>" +
       '<text x="' + (W - PAD_R) + '" y="' + (H - 4) + '" text-anchor="end" class="evolucao-chart-axis-label">' + esc(dataCurta(registros[registros.length - 1].date)) + "</text>" +
     "</svg>" +
-    '<p class="imc-empty analise-consumo-chart-legenda">' + icon("trend") + " Toque num ponto do gráfico pra ver os detalhes daquele treino.</p>";
+    '<p class="imc-empty analise-consumo-chart-legenda">' + icon("trend") + " Toque num ponto do gráfico pra ver os detalhes daquele treino.</p>" + (algumRecorde ? '<p class="imc-empty" style="margin-top:2px;color:#a86a12;font-weight:700">● Ponto dourado = treino com recorde 🏆</p>' : "");
 }
 // Modal de detalhe de um treino específico (clicado no gráfico acima) -- mesmo padrão visual do modal de
 // detalhe de dia da Análise de Consumo (analiseConsumoDiaModalTemplate()), só que com os dados do
@@ -8477,6 +8523,11 @@ function analiseTreinoDiaModalTemplate() {
     ).join("") + "</div>";
   }
   if (treino.nota) corpo += '<p class="imc-empty">“' + esc(treino.nota) + '”</p>';
+  const recsDia = recordesDoTreino(treino);
+  if (recsDia.length) {
+    corpo += '<div class="rec-lista" style="margin-top:10px">' + recsDia.map((r) => "<div>🏆 <b>" + esc(recTitulo(r)) + "</b>: " + recValorFeito(r) + " (antes " + recValorTxt(r.tipo, r.antes) + ")</div>").join("") +
+      '<div style="text-align:right;margin-top:4px"><button type="button" class="rec-link" onclick="state.analiseTreinoDiaAberto = null; acaoAbrirRecordeTreino(\'' + treino.id + '\')">Comparar com os últimos treinos ›</button></div></div>';
+  }
   return '' +
     '<div class="modal-overlay" onclick="if(event.target===this){acaoFecharDetalheDiaAnaliseTreino();}">' +
     '<div class="modal-card nutrient-info-modal">' +
@@ -8487,6 +8538,32 @@ function analiseTreinoDiaModalTemplate() {
       '<button class="meal-detalhe-close" aria-label="Fechar" onclick="acaoFecharDetalheDiaAnaliseTreino()">' + icon("x") + "</button></div>" +
       corpo +
     "</div></div>";
+}
+// v2.61 (pedido do usuário): recordes também na Análise por esporte -- resumo de 1 linha + quadro daquele
+// esporte (mesmo componente da análise geral, ver trxRecordesHtml(), filtrado), com o período em destaque.
+function recordesEventosEsporte(esporte) {
+  const out = [];
+  recordesItens().filter((x) => x.esporte === esporte).forEach((x) => x.recs.forEach((e) => out.push(Object.assign({ chave: x.chave, r: x.r }, e))));
+  return out.sort((a, b) => (a.t.date < b.t.date ? -1 : a.t.date > b.t.date ? 1 : 0));
+}
+function recordesEsporteBlocoHtml(gerada) {
+  const ev = recordesEventosEsporte(gerada.esporte);
+  if (!ev.length) return "";
+  const noPer = ev.filter((e) => e.t.date >= gerada.de && e.t.date <= gerada.ate);
+  const ult = noPer[noPer.length - 1];
+  return '<h3 class="analise-treino-subsecao-titulo" style="margin-top:14px">🏆 Recordes de ' + esc(gerada.esporte.toLowerCase()) + "</h3>" +
+    '<p class="rec-resumo">' + (noPer.length ? "<b>" + noPer.length + (noPer.length === 1 ? " recorde" : " recordes") + " neste período</b> · último em " + dataCurta(ult.t.date).slice(0, 5) : "Nenhum recorde neste período") + " · " + ev.length + " no histórico todo</p>" +
+    trxRecordesHtml(false, { esporte: gerada.esporte, de: gerada.de, ate: gerada.ate });
+}
+function recordesEsporteFrase(gerada) {
+  const noPer = recordesEventosEsporte(gerada.esporte).filter((e) => e.t.date >= gerada.de && e.t.date <= gerada.ate);
+  if (!noPer.length) return "";
+  const porTitulo = {};
+  noPer.forEach((e) => { const k = recTitulo(e.r); porTitulo[k] = porTitulo[k] || { n: 0, ult: e }; porTitulo[k].n++; porTitulo[k].ult = e; });
+  const partes = Object.keys(porTitulo).map((k) => { const x = porTitulo[k]; const r = { tipo: x.ult.r.tipo, valor: x.ult.valor, reps: x.ult.r.tipo === "forca" && cargasDoTreino(x.ult.t)[x.ult.r.nome] ? cargasDoTreino(x.ult.t)[x.ult.r.nome].reps : null }; return esc(x.ult.r.tipo === "distancia" || x.ult.r.tipo === "pace" ? k.charAt(0).toLowerCase() + k.slice(1) : k) + " (" + recValorFeito(r) + (x.n > 1 ? ", " + x.n + " vezes" : "") + ")"; });
+  const ult = noPer[noPer.length - 1];
+  const dias = Math.round((new Date(today() + "T12:00:00") - new Date(ult.t.date + "T12:00:00")) / 86400000);
+  return "🏆 Você bateu " + noPer.length + (noPer.length === 1 ? " recorde" : " recordes") + " no período: " + partes.join(", ") + ". O último foi " + (dias === 0 ? "hoje" : dias === 1 ? "ontem" : "há " + dias + " dias") + ".";
 }
 function analiseTreinoResultadoEsporteTemplate(gerada) {
   const e = calcularAnaliseTreinoEsporte(gerada.esporte, gerada.de, gerada.ate);
@@ -8499,7 +8576,8 @@ function analiseTreinoResultadoEsporteTemplate(gerada) {
       '<h2 class="medidas-section-title">' + icon("activity") + " " + esc(gerada.esporte) + " -- " + dateLabel(gerada.de) + " a " + dateLabel(gerada.ate) + "</h2>" +
       "<p>" + analiseTreinoResumoParagrafo(e) + "</p>" +
       analiseTreinoLineChartSvg(e.registros, e.esporte) +
-      analiseTreinoConclusaoEsporteTemplate(e) +
+      recordesEsporteBlocoHtml(gerada) +
+      analiseTreinoConclusaoEsporteTemplate(Object.assign(e, { recFrase: recordesEsporteFrase(gerada) })) +
     "</div>";
 }
 
