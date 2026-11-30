@@ -2276,6 +2276,38 @@ const foodLibrary = [
   // que bate de perto com a TACO nos campos em comum (proteína 30,4 g e gordura ~2,7 g nas duas fontes).
   { terms: ["moela de frango", "moela de galinha", "moela"], label: "Moela de frango cozida", baseAmount: "100 g", values: { calories: 146, protein: 30.4, carbs: 0, fat: 2.7, fiber: 0, vitA: 0, vitC: 0, vitD: 0, calcio: 17, ferro: 3.2, magnesio: 3, potassio: 179, zinco: 4.4, sodio: 56, vitB12: 1, folato: 5, selenio: 33, biotina: 3, omega3: 20 }, grams: 100 },
   { terms: ["picanha", "picanha bovina"], label: "Picanha", baseAmount: "100 g", values: { calories: 289, protein: 26, carbs: 0, fat: 20, fiber: 0, vitA: 0, vitC: 0, vitD: 0.1, calcio: 10, ferro: 2.1, magnesio: 20, potassio: 260, zinco: 4.5, sodio: 65, vitB12: 2.6, folato: 7, selenio: 25, biotina: 2, omega3: 100 }, grams: 100 },
+  // v2.55 (pedido do usuário). Fontes, por 100 g salvo indicação:
+  // - Filé mignon: TACO (carne bovina, filé mignon sem gordura, grelhado) pra kcal/macros; minerais e
+  //   vitaminas do USDA (beef tenderloin, lean, broiled), convertidos do bife de 87 g pra 100 g.
+  // - Tripa bovina: IBGE/POF (tripa bovina cozida) = USDA SR 174769 (beef tripe, cooked, simmered).
+  // - Tripa suína frita: IBGE/POF (tripa suína frita) pra kcal/macros; Ca/Fe/K/Na do USDA (pork
+  //   chitterlings, cooked) -- o resto não é informado na fonte (fica 0).
+  // - Tripa de bode e tripa de frango: NÃO existem nas tabelas TACO/IBGE/USDA. Estimativas: bode usa a
+  //   tripa bovina (mesmo tipo de víscera de ruminante); frango usa "miúdo de galinha ou frango cozido"
+  //   (IBGE) com os micronutrientes da moela (USDA). Por isso o rótulo diz "(estimativa)".
+  // - Linguiça de bode: composição da linguiça frescal mista caprina+suína (Silva DP et al., Revista Verde
+  //   8(3):239-246, 2013: proteína 16,8 g, gordura 14,27 g); micronutrientes e sódio copiados da
+  //   "Linguiça" genérica do app (o estudo não informa).
+  // - Bode guisado: IBGE/POF (carne caprina ensopada); micronutrientes da carne de bode assada (USDA).
+  // - Batata frita: TACO (batata inglesa frita) pra kcal/macros; micronutrientes do USDA (fast foods,
+  //   potato, french fried in vegetable oil).
+  // - Torresmo: IBGE/POF (torresmo) = USDA (snacks, pork skins, plain) -- é o torresmo seco/pururuca;
+  //   o caseiro com a camada de gordura costuma ter mais gordura que isso.
+  // - Tomate cereja: mesmos valores do tomate (USDA usa o mesmo registro), 1 unidade = 17 g (USDA).
+  // - Kani (surimi): USDA (crab, imitation, made from surimi), 1 unidade ≈ 17 g.
+  // - Alcaparras: USDA (capers, canned), 1 colher de sopa ≈ 9 g.
+  { terms: ["file mignon", "filet mignon", "file mignon grelhado"], label: "Filé mignon grelhado", baseAmount: "100 g", values: { calories: 220, protein: 32.8, carbs: 0, fat: 8.8, fiber: 0, vitA: 0, vitC: 0, vitD: 0.1, calcio: 23, ferro: 1.84, magnesio: 23, potassio: 356, zinco: 5.29, sodio: 59, vitB12: 1.61, folato: 11.5, selenio: 33, biotina: 0, omega3: 0 }, grams: 100 },
+  { terms: ["tripa bovina", "tripa de boi", "tripa de vaca", "tripa bovina cozida"], label: "Tripa bovina cozida", baseAmount: "100 g", values: { calories: 94, protein: 11.7, carbs: 1.99, fat: 4.05, fiber: 0, vitA: 0, vitC: 0, vitD: 0, calcio: 81, ferro: 0.66, magnesio: 15, potassio: 42, zinco: 1.71, sodio: 68, vitB12: 0.72, folato: 3, selenio: 11.8, biotina: 0, omega3: 8 }, grams: 100 },
+  { terms: ["tripa suina", "tripa de porco", "tripa suina frita", "tripa de porco frita", "tripa frita"], label: "Tripa suína frita", baseAmount: "100 g", values: { calories: 256, protein: 12.5, carbs: 0, fat: 22.9, fiber: 0, vitA: 0, vitC: 0, vitD: 0, calcio: 25, ferro: 1.5, magnesio: 0, potassio: 14, zinco: 0, sodio: 18, vitB12: 0, folato: 0, selenio: 0, biotina: 0, omega3: 0 }, grams: 100 },
+  { terms: ["tripa de bode", "tripa de cabrito", "tripa caprina", "tripa de bode cozida"], label: "Tripa de bode cozida (estimativa)", baseAmount: "100 g", values: { calories: 94, protein: 11.7, carbs: 1.99, fat: 4.05, fiber: 0, vitA: 0, vitC: 0, vitD: 0, calcio: 81, ferro: 0.66, magnesio: 15, potassio: 42, zinco: 1.71, sodio: 68, vitB12: 0.72, folato: 3, selenio: 11.8, biotina: 0, omega3: 8 }, grams: 100 },
+  { terms: ["tripa de frango", "tripa de galinha", "tripa de frango cozida"], label: "Tripa de frango cozida (estimativa)", baseAmount: "100 g", values: { calories: 167, protein: 24.5, carbs: 0.87, fat: 6.51, fiber: 0, vitA: 0, vitC: 0, vitD: 0, calcio: 17, ferro: 3.2, magnesio: 3, potassio: 179, zinco: 4.4, sodio: 56, vitB12: 1, folato: 5, selenio: 33, biotina: 3, omega3: 20 }, grams: 100 },
+  { terms: ["linguica de bode", "linguica caprina", "linguica de cabrito"], label: "Linguiça de bode", baseAmount: "100 g", values: { calories: 196, protein: 16.8, carbs: 0, fat: 14.3, fiber: 0, vitA: 0, vitC: 0, vitD: 0.2, calcio: 10, ferro: 1, magnesio: 15, potassio: 200, zinco: 2, sodio: 950, vitB12: 1, folato: 2, selenio: 18, biotina: 2, omega3: 250 }, grams: 100 },
+  { terms: ["bode guisado", "bode guizado", "carne de bode guisada", "guisado de bode", "bode ensopado", "carne caprina ensopada", "cabrito guisado"], label: "Bode guisado", baseAmount: "100 g", values: { calories: 166, protein: 27.1, carbs: 0, fat: 5.59, fiber: 0, vitA: 0, vitC: 0, vitD: 0, calcio: 17, ferro: 3.73, magnesio: 22, potassio: 405, zinco: 5.27, sodio: 86, vitB12: 1.19, folato: 5, selenio: 10, biotina: 2, omega3: 50 }, grams: 100 },
+  { terms: ["batata frita", "batatas fritas", "batata frita palito", "fritas"], palavraInteira: true, label: "Batata frita", baseAmount: "100 g", values: { calories: 267, protein: 5, carbs: 35.6, fat: 13.1, fiber: 3.8, vitA: 0, vitC: 4.7, vitD: 0, calcio: 18, ferro: 0.81, magnesio: 35, potassio: 579, zinco: 0.5, sodio: 210, vitB12: 0, folato: 30, selenio: 0.9, biotina: 0, omega3: 440 }, grams: 100 },
+  { terms: ["torresmo", "torresmos", "pururuca"], label: "Torresmo", baseAmount: "100 g", values: { calories: 544, protein: 61.3, carbs: 0, fat: 31.3, fiber: 0, vitA: 12, vitC: 0.5, vitD: 0, calcio: 30, ferro: 0.88, magnesio: 11, potassio: 127, zinco: 0.56, sodio: 1818, vitB12: 0.64, folato: 0, selenio: 41, biotina: 0, omega3: 260 }, grams: 100 },
+  { terms: ["tomate cereja", "tomates cereja", "tomatinho cereja", "tomatinhos cereja", "tomatinho", "tomatinhos"], label: "Tomate cereja", baseAmount: "1 unidade (17 g)", values: { calories: 3.06, protein: 0.15, carbs: 0.66, fat: 0.03, fiber: 0.2, vitA: 6.8, vitC: 2.38, vitD: 0.0, calcio: 1.7, ferro: 0.05, magnesio: 1.87, potassio: 40.8, zinco: 0.03, sodio: 0.85, vitB12: 0.0, folato: 2.55, selenio: 0.0, biotina: 0.12, omega3: 0.51 }, count: 1 },
+  { terms: ["kani", "kani kama", "kanikama", "kani-kama"], palavraInteira: true, label: "Kani (surimi)", baseAmount: "1 unidade (17 g)", values: { calories: 16.15, protein: 1.3, carbs: 2.55, fat: 0.08, fiber: 0.09, vitA: 0.0, vitC: 0.0, vitD: 0.0, calcio: 2.21, ferro: 0.07, magnesio: 7.31, potassio: 15.3, zinco: 0.06, sodio: 89.93, vitB12: 0.1, folato: 0.0, selenio: 3.79, biotina: 0.0, omega3: 5.61 }, count: 1 },
+  { terms: ["alcaparras", "alcaparra"], label: "Alcaparras", baseAmount: "1 colher de sopa (9 g)", values: { calories: 2.07, protein: 0.18, carbs: 0.36, fat: 0.0, fiber: 0.27, vitA: 0.63, vitC: 0.36, vitD: 0.0, calcio: 3.6, ferro: 0.09, magnesio: 2.97, potassio: 3.6, zinco: 0.0, sodio: 266.76, vitB12: 0.0, folato: 2.07, selenio: 0.09, biotina: 0.0, omega3: 0.0 }, grams: 9 },
   { terms: ["carne moida refogada", "carne moida"], label: "Carne moída refogada", baseAmount: "100 g", values: { calories: 212, protein: 26, carbs: 0, fat: 11, fiber: 0, vitA: 0, vitC: 0, vitD: 0.1, calcio: 12, ferro: 2.3, magnesio: 18, potassio: 250, zinco: 4, sodio: 90, vitB12: 2.5, folato: 9, selenio: 18, biotina: 2, omega3: 80 }, grams: 100 },
   { terms: ["bife de patinho", "carne bovina magra", "patinho"], label: "Bife de patinho grelhado", baseAmount: "100 g", values: { calories: 205, protein: 32, carbs: 0, fat: 8, fiber: 0, vitA: 0, vitC: 0, vitD: 0.1, calcio: 8, ferro: 2.5, magnesio: 22, potassio: 300, zinco: 4.2, sodio: 70, vitB12: 2.5, folato: 7, selenio: 30, biotina: 2, omega3: 40 }, grams: 100 },
   // Pedido do usuário. Carboidratos da TACO (fígado bovino grelhado); os demais nutrientes vêm do USDA
@@ -3103,6 +3135,10 @@ function amountForFood(text, position, food, length, inicioPermitido) {
   if (food.ml && ml) { const value = number(ml); return { multiplier: value / food.ml, amount: formatNumber(value, 0) + " ml" }; }
   if (food.ml && litros) { const valorMl = number(litros) * 1000; return { multiplier: valorMl / food.ml, amount: formatNumber(valorMl, 0) + " ml" }; }
   if (units) { const value = number(units); return { multiplier: value / (food.count || 1), amount: formatarQuantidadeUnidade(value) }; }
+  // "2 colheres de alcaparras" -- só quando a porção-base do alimento JÁ É uma colher (ex.: "1 colher de
+  // sopa (9 g)"); pros demais, "colher" continua sem conversão (não dá pra saber quantos gramas).
+  const colheres = before.match(new RegExp("(" + NUMERO_REGEX + ")\\s*(?:colher(?:es)?|colh\\.?)(?:\\s*de\\s*(?:sopa|cha|chá|sobremesa))?\\s*(?:de\\s*)?$", "i"));
+  if (colheres && /^1 colher/i.test(food.baseAmount || "")) { const value = number(colheres); return { multiplier: value, amount: formatNumber(value, value % 1 ? 1 : 0) + (value === 1 ? " colher" : " colheres") }; }
   // Um número solto do lado do alimento, sem "g"/"ml"/"unidades" (ex.: "1 pão francês", "2 bananas",
   // "3 ovos") quase sempre significa "N porções" na fala natural — não "N gramas". Antes isso era
   // dividido por food.grams/food.ml, então "1 pão francês" virava "1 grama de pão" (135 kcal → 3 kcal,
@@ -6264,7 +6300,7 @@ function submitPerfil() {
 /* ===================== templates ===================== */
 // Versão exibida no menu, na tela de login e em "Sobre o App" (mesmo padrão do Custódia Digital e do app
 // do escritório). Atualizar junto com o CACHE_NAME do sw.js a cada versão publicada.
-const APP_VERSAO = "2.54";
+const APP_VERSAO = "2.55";
 const APP_VERSAO_DATA = "21/11/2026";
 const DEV = { nome: "EFS Technology", lema: "Soluções digitais sob medida", tel: "83 9 99944-7957", wa: "5583999447957", email: "efstechnology.app@gmail.com" };
 function authVersaoTemplate() {
@@ -11059,6 +11095,7 @@ function formatNutrienteValorGenerico(chave, valor) {
 // (produtos cadastrados, por exemplo) usam uma estimativa pela composição: fibra, proteína e gordura em
 // relação ao carbo deixam a absorção mais lenta.
 const ABSORCAO_CARBO = {
+  "Batata frita": "moderada", // carbo rápido da batata, mas a gordura da fritura desacelera a digestão
   "Pão francês": "rapida",
   "Pão de forma": "rapida",
   "Pão sovado": "rapida",
