@@ -474,6 +474,7 @@ body:has(.modal-overlay) .hamburger-btn{ display:none; }
 .treino-exercicio-campos{ margin:8px 0 0 22px; display:flex; flex-wrap:wrap; gap:8px; }
 .treino-exercicio-input{ width:92px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.07); padding:8px 10px; font-size:12.5px; color:#fff; outline:none; }
 .treino-exercicio-input::placeholder{ color:#9fb5aa; }
+.treino-peso-corpo-tag{ margin:4px 0 0 22px; font-size:11px; color:#b8d4ba; }
 .btn-ghost-light{ display:flex; width:100%; align-items:center; justify-content:center; gap:8px; border-radius:12px; border:1px solid rgba(184,214,156,.3); background:rgba(255,255,255,.08); padding:12px 16px; font-size:14px; font-weight:600; color:#e3f2d3; transition:background .15s; }
 .btn-ghost-light:hover{ background:rgba(255,255,255,.14); }
 .meal-preview{ margin-top:20px; border-radius:16px; background:rgba(255,255,255,.09); padding:16px; }
@@ -1441,6 +1442,28 @@ body:has(.modal-overlay) .hamburger-btn{ display:none; }
 .trx-chips{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
 .trx-chip{ font-size:11.5px; font-weight:700; padding:3px 8px; border-radius:999px; background:#eef2ea; color:#557268; white-space:nowrap; }
 .trx-chip.pr{ background:#fbf0dc; color:#a86a12; }
+.rec-chip-btn{ border:0; cursor:pointer; white-space:normal; text-align:left; line-height:1.35; }
+.rec-lista{ margin:6px 0 0; padding:8px 10px; border-radius:12px; background:#fbf6ea; font-size:12.5px; color:#7a5a1a; line-height:1.55; }
+.rec-link{ border:0; background:none; padding:0; color:#a86a12; font-weight:700; font-size:12px; cursor:pointer; }
+.rec-tab{ width:100%; border-collapse:collapse; font-size:12.5px; color:#3d5c48; margin-top:4px; }
+.rec-tab td, .rec-tab th{ padding:7px 4px; border-bottom:1px solid #eef2ea; text-align:right; white-space:nowrap; }
+.rec-tab th{ font-size:10.5px; color:#8a9a91; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+.rec-tab td:first-child, .rec-tab th:first-child{ text-align:left; }
+.rec-tab tr.atual td{ background:#f3f8ef; font-weight:700; color:#1b3f34; }
+.rec-tab .pr{ color:#a86a12; font-weight:700; }
+.rec-h{ font-size:14px; font-weight:700; color:#1b3f34; margin:16px 0 2px; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.rec-h small{ font-weight:600; color:#8a9a91; font-size:11.5px; }
+.rec-nota{ font-size:12px; color:#7c8c86; line-height:1.5; margin:6px 0 0; }
+.rec-sport{ font-size:13px; font-weight:800; color:#1b3f34; margin:14px 0 4px; text-transform:uppercase; letter-spacing:.06em; }
+.rec-grupo{ font-size:11px; font-weight:700; color:#8a9a91; margin:10px 0 2px; text-transform:uppercase; letter-spacing:.08em; }
+.rec-row{ border-bottom:1px solid #eef2ea; padding:8px 0; cursor:pointer; }
+.rec-row-top{ display:flex; justify-content:space-between; gap:8px; font-size:13px; color:#3d5c48; }
+.rec-row-top b{ color:#1b3f34; }
+.rec-row-sub{ font-size:11.5px; color:#7c8c86; margin-top:2px; }
+.rec-vezes{ font-size:11.5px; font-weight:700; color:#a86a12; background:#fbf0dc; border-radius:999px; padding:2px 8px; white-space:nowrap; align-self:flex-start; }
+.rec-evol{ margin-top:6px; padding:8px 10px; border-radius:10px; background:#f7f9f5; font-size:12px; color:#3d5c48; line-height:1.6; }
+.rec-cinza{ color:#8a9a91; }
+.trx-nav button:last-child:nth-child(odd){ grid-column:1/-1; }
 .trx-chip.rpe{ background:#e4efd9; color:#2f6b3a; }
 .trx-pront{ border-radius:16px; border:1px solid #cfe3c6; background:#f2f8ee; padding:12px 14px; display:flex; flex-direction:column; gap:8px; margin:14px 0 0; }
 .trx-pront.n1{ border-color:#efd9a6; background:#fdf6e6; }
@@ -2259,10 +2282,13 @@ const foodLibrary = [
   // (acima) na proporção de receita, com um pouco de gordura/fibra a mais pelo coco.
   { terms: ["canjica"], label: "Canjica", baseAmount: "1 tigela (200 g)", values: { calories: 240, protein: 5, carbs: 40, fat: 6, fiber: 2.4, vitA: 15, vitC: 2, vitD: 0.2, calcio: 90, ferro: 1, magnesio: 35, potassio: 220, zinco: 0.8, sodio: 40, vitB12: 0.15, folato: 10, selenio: 3, biotina: 2, omega3: 40 }, grams: 200 },
   // biotina acrescentada depois (NIH ODS: 1 ovo cozido inteiro -- 10 mcg).
-  { terms: ["ovo frito", "ovo de galinha frito", "ovo"], label: "Ovo frito", baseAmount: "1 unidade", values: { calories: 90, protein: 6.3, carbs: 0.4, fat: 7, fiber: 0, vitA: 90, vitC: 0, vitD: 1, calcio: 25, ferro: 0.9, magnesio: 5, potassio: 65, zinco: 0.6, sodio: 95, vitB12: 0.55, biotina: 10, folato: 24, selenio: 15.5, omega3: 80 }, count: 1 },
-  { terms: ["ovo cozido"], label: "Ovo cozido", baseAmount: "1 unidade", values: { calories: 78, protein: 6.3, carbs: 0.6, fat: 5.3, fiber: 0, vitA: 80, vitC: 0, vitD: 1, calcio: 25, ferro: 0.9, magnesio: 5, potassio: 65, zinco: 0.6, sodio: 70, vitB12: 0.55, biotina: 10, folato: 22, selenio: 15.4, omega3: 60 }, count: 1 },
-  { terms: ["ovo de codorna", "ovos de codorna", "codorna"], label: "Ovo de codorna", baseAmount: "1 unidade", values: { calories: 14, protein: 1.2, carbs: 0.1, fat: 1, fiber: 0, vitA: 14, vitC: 0, vitD: 0.1, calcio: 6, ferro: 0.3, magnesio: 1, potassio: 12, zinco: 0.1, sodio: 13, vitB12: 0.15, biotina: 2, folato: 6, selenio: 3, omega3: 9 }, count: 1 },
-  { terms: ["omelete"], label: "Omelete", baseAmount: "2 ovos", values: { calories: 190, protein: 13, carbs: 1.5, fat: 15, fiber: 0, vitA: 160, vitC: 0, vitD: 2, calcio: 50, ferro: 1.8, magnesio: 10, potassio: 130, zinco: 1.2, sodio: 180, vitB12: 1.1, biotina: 20, folato: 45, selenio: 31, omega3: 150 }, count: 2 },
+  // v2.59: peso da unidade (pra somar o peso da comida da refeição -- ver pesoComidaRefeicao()) pelas
+  // porções do USDA (pedido do usuário): ovo frito "1 large" 46 g; ovo cozido "1 large" 50 g; ovo de codorna
+  // "1 egg" 9 g; omelete "1 large egg" 61 g (2 ovos = 122 g); banana "1 medium" 118 g.
+  { terms: ["ovo frito", "ovo de galinha frito", "ovo"], label: "Ovo frito", baseAmount: "1 unidade (46 g)", values: { calories: 90, protein: 6.3, carbs: 0.4, fat: 7, fiber: 0, vitA: 90, vitC: 0, vitD: 1, calcio: 25, ferro: 0.9, magnesio: 5, potassio: 65, zinco: 0.6, sodio: 95, vitB12: 0.55, biotina: 10, folato: 24, selenio: 15.5, omega3: 80 }, count: 1 },
+  { terms: ["ovo cozido"], label: "Ovo cozido", baseAmount: "1 unidade (50 g)", values: { calories: 78, protein: 6.3, carbs: 0.6, fat: 5.3, fiber: 0, vitA: 80, vitC: 0, vitD: 1, calcio: 25, ferro: 0.9, magnesio: 5, potassio: 65, zinco: 0.6, sodio: 70, vitB12: 0.55, biotina: 10, folato: 22, selenio: 15.4, omega3: 60 }, count: 1 },
+  { terms: ["ovo de codorna", "ovos de codorna", "codorna"], label: "Ovo de codorna", baseAmount: "1 unidade (9 g)", values: { calories: 14, protein: 1.2, carbs: 0.1, fat: 1, fiber: 0, vitA: 14, vitC: 0, vitD: 0.1, calcio: 6, ferro: 0.3, magnesio: 1, potassio: 12, zinco: 0.1, sodio: 13, vitB12: 0.15, biotina: 2, folato: 6, selenio: 3, omega3: 9 }, count: 1 },
+  { terms: ["omelete"], label: "Omelete", baseAmount: "2 ovos (122 g)", values: { calories: 190, protein: 13, carbs: 1.5, fat: 15, fiber: 0, vitA: 160, vitC: 0, vitD: 2, calcio: 50, ferro: 1.8, magnesio: 10, potassio: 130, zinco: 1.2, sodio: 180, vitB12: 1.1, biotina: 20, folato: 45, selenio: 31, omega3: 150 }, count: 2 },
   { terms: ["peito de frango", "frango grelhado", "frango"], label: "Peito de frango", baseAmount: "100 g", values: { calories: 165, protein: 31, carbs: 0, fat: 3.6, fiber: 0, vitA: 5, vitC: 0, vitD: 0.1, calcio: 6, ferro: 0.4, magnesio: 25, potassio: 220, zinco: 0.7, sodio: 75, vitB12: 0.36, folato: 4, selenio: 27.6, biotina: 2, omega3: 70 }, grams: 100 },
   // Pedido do usuário. Sobrecoxa sem pele, assada -- valores cruzados entre USDA/nutritionvalue.org
   // (chicken thigh, meat only, roasted) e fatsecret/USDA. Naturalmente mais calórica/gordurosa que o peito
@@ -2506,7 +2532,7 @@ const foodLibrary = [
   // completa. Quantidade-base de "1 unidade média", mesmo padrão do Tomate acima.
   { terms: ["cebola"], label: "Cebola", baseAmount: "1 unidade média (100 g)", values: { calories: 39, protein: 1.7, carbs: 8.9, fat: 0.1, fiber: 2.2, vitA: 1, vitC: 6, vitD: 0, calcio: 19, ferro: 0.2, magnesio: 7, potassio: 166, zinco: 0.2, sodio: 3, vitB12: 0, folato: 19, selenio: 0.5, biotina: 0.9, omega3: 4 }, grams: 100 },
   { terms: ["salada mista", "salada"], label: "Salada mista", baseAmount: "100 g", values: { calories: 25, protein: 1.2, carbs: 4, fat: 0.5, fiber: 1.8, vitA: 150, vitC: 15, vitD: 0, calcio: 25, ferro: 0.5, magnesio: 12, potassio: 200, zinco: 0.2, sodio: 40, vitB12: 0, folato: 30, selenio: 0.4, biotina: 0.5, omega3: 30 }, grams: 100 },
-  { terms: ["banana"], label: "Banana", baseAmount: "1 unidade", values: { calories: 90, protein: 1.1, carbs: 23, fat: 0.3, fiber: 2.6, vitA: 3, vitC: 9, vitD: 0, calcio: 6, ferro: 0.3, magnesio: 30, potassio: 380, zinco: 0.2, sodio: 1, vitB12: 0, folato: 20, selenio: 1, biotina: 0.2, omega3: 27 }, count: 1 },
+  { terms: ["banana"], label: "Banana", baseAmount: "1 unidade (118 g)", values: { calories: 90, protein: 1.1, carbs: 23, fat: 0.3, fiber: 2.6, vitA: 3, vitC: 9, vitD: 0, calcio: 6, ferro: 0.3, magnesio: 30, potassio: 380, zinco: 0.2, sodio: 1, vitB12: 0, folato: 20, selenio: 1, biotina: 0.2, omega3: 27 }, count: 1 },
   { terms: ["maca"], label: "Maçã", baseAmount: "1 unidade (130 g)", values: { calories: 68, protein: 0.3, carbs: 18, fat: 0.2, fiber: 3, vitA: 4, vitC: 6, vitD: 0, calcio: 8, ferro: 0.2, magnesio: 6, potassio: 150, zinco: 0.1, sodio: 2, vitB12: 0, folato: 4, selenio: 0, biotina: 1, omega3: 10 }, count: 1 },
   { terms: ["mamao"], label: "Mamão", baseAmount: "100 g", values: { calories: 40, protein: 0.6, carbs: 10, fat: 0.1, fiber: 1.8, vitA: 55, vitC: 60, vitD: 0, calcio: 20, ferro: 0.3, magnesio: 10, potassio: 180, zinco: 0.1, sodio: 3, vitB12: 0, folato: 37, selenio: 0.6, biotina: 0, omega3: 25 }, grams: 100 },
   { terms: ["morango"], label: "Morango", baseAmount: "100 g", values: { calories: 32, protein: 0.7, carbs: 7.7, fat: 0.3, fiber: 2, vitA: 1, vitC: 60, vitD: 0, calcio: 16, ferro: 0.4, magnesio: 13, potassio: 150, zinco: 0.1, sodio: 1, vitB12: 0, folato: 24, selenio: 0.4, biotina: 1.5, omega3: 65 }, grams: 100 },
@@ -3185,6 +3211,39 @@ function gramsEstimadosParaItem(food, multiplier) {
   if (food.count) return multiplier * (unitGramsFromBaseAmount(food.baseAmount) || 100);
   return 0;
 }
+// v2.58 (pedido do usuário): peso total da COMIDA de cada refeição. Bebidas (tudo medido em ml, e as
+// bebidas registradas em gramas, como o Nutren -- ver BEBIDA_EM_GRAMAS_RX), suplementos (food.dose) e
+// Exposição Solar ficam de fora. Gramas: o valor digitado ("120 g"); unidades/colheres: o peso da porção
+// cadastrada no cardápio ("1 unidade (50 g)"). Itens sem peso conhecido voltam em "semPeso", pra avisar.
+const BEBIDA_EM_GRAMAS_RX = /\b(nutren|ensure|sustagen|shake|suco|bebida|refrigerante|cerveja|agua|cha|cafe)\b/;
+function pesoComidaRefeicao(m) {
+  if (!m || m.name === "Exposição Solar") return null;
+  const biblioteca = foodLibrary.concat(state.produtosCustomizados || []);
+  let total = 0, conta = 0;
+  const semPeso = [];
+  (m.alimentos || []).forEach((a) => {
+    const food = biblioteca.find((f) => f.label === a.label);
+    if (food && (food.ml || food.dose)) return;
+    if (BEBIDA_EM_GRAMAS_RX.test(normalizeText(a.label))) return;
+    const g = String(a.amount || "").match(/^\s*([\d.,]+)\s*g\b/i);
+    if (g) { total += Number(g[1].replace(/\./g, "").replace(",", ".")); conta++; return; }
+    if (!food) { semPeso.push(a.label); return; }
+    const porcaoG = food.grams || unitGramsFromBaseAmount(food.baseAmount);
+    if (!porcaoG) { semPeso.push(a.label); return; }
+    // Quantas porções: pela proporção de um nutriente presente (mesma ideia de descricaoAjustada()).
+    const chave = ["calories", "protein", "carbs", "fat", "sodio", "fiber"].find((k) => (food.values[k] || 0) > 0 && a.values && a.values[k] != null);
+    if (!chave) { semPeso.push(a.label); return; }
+    total += (a.values[chave] / food.values[chave]) * porcaoG;
+    conta++;
+  });
+  if (!conta && !semPeso.length) return null;
+  return { gramas: Math.round(total), semPeso: semPeso };
+}
+function pesoComidaTexto(m) {
+  const p = pesoComidaRefeicao(m);
+  if (!p) return "";
+  return (p.gramas ? "≈ " + formatNumber(p.gramas, 0) + " g de comida" : "") + (p.semPeso.length ? (p.gramas ? " " : "") + "(sem o peso de: " + p.semPeso.join(", ") + ")" : "");
+}
 function detectFoods(description) {
   const text = normalizeText(description);
   // Alimentos reconhecidos = a biblioteca embutida (foodLibrary) + os produtos que a própria pessoa
@@ -3481,6 +3540,10 @@ const state = {
   // padrão do de cima, só que pros campos de Bioimpedância e Calorimetria) está aberto -- ver
   // exameInfoModalTemplate()/acaoAbrirInfoExame().
   infoExameAberto: null,
+  recordeModal: null, // id do treino com a comparação de recordes aberta (ver recordeTreinoModalTemplate())
+  recordesAbertos: {}, // treinos com a lista de recordes aberta na própria etiqueta
+  recordeQuadroAberto: null, // linha aberta no quadro "Melhores desempenhos" da Análise
+  vitDTreino: null, // { id, status: "carregando"|"ok"|"erro", ... } -- explicação da vitamina D de um treino ao ar livre (ver vitDTreinoModalTemplate())
   guiaPrePos: null, // { esporte, momento, ini } -- guia "o que comer no pré e no pós" aberto (ver guiaPrePosModalTemplate())
   // "hrv" | "bodyBattery" | "sono" | null -- qual modal de informação da aba Recuperação está aberto
   // (mesmo padrão de infoExameAberto acima) -- ver recuperacaoInfoModalTemplate()/acaoAbrirInfoRecuperacao().
@@ -6300,7 +6363,7 @@ function submitPerfil() {
 /* ===================== templates ===================== */
 // Versão exibida no menu, na tela de login e em "Sobre o App" (mesmo padrão do Custódia Digital e do app
 // do escritório). Atualizar junto com o CACHE_NAME do sw.js a cada versão publicada.
-const APP_VERSAO = "2.55";
+const APP_VERSAO = "2.59";
 const APP_VERSAO_DATA = "21/11/2026";
 const DEV = { nome: "EFS Technology", lema: "Soluções digitais sob medida", tel: "83 9 99944-7957", wa: "5583999447957", email: "efstechnology.app@gmail.com" };
 function authVersaoTemplate() {
@@ -7056,6 +7119,36 @@ function rmsDoTreino(t) {
   }));
   return out;
 }
+// v2.57 (pedido do usuário): exercícios feitos com o PESO DO CORPO (a pessoa registra o próprio peso como
+// "carga") não têm recorde de força estimada -- a fórmula gerava números sem sentido (ex.: "135 kg" na
+// elevação de pernas). Neles o recorde é o número de REPETIÇÕES numa série. Barra fixa ASSISTIDA (graviton)
+// usa a carga da máquina, então continua por força.
+const EXERCICIO_PESO_CORPO_RX = /\b(barra fixa(?! assistida)|flex(a|ã)o de bra(c|ç)o|eleva(c|ç)(a|ã)o de pernas|abdominal|paralelas?|mergulho|prancha|burpee)/i;
+function exercicioPesoCorpo(nome) { return EXERCICIO_PESO_CORPO_RX.test(String(nome || "")); }
+// v2.58 (pedido do usuário): nos exercícios com o peso do corpo, o campo de peso já vem com o ÚLTIMO peso
+// registrado no dia do treino (Medidas e Aferições → Peso); sem peso nesse dia, o mais recente anterior.
+// Continua editável (ex.: colete de carga). null quando não há nenhum peso registrado até a data.
+function pesoCorpoNaData(data) {
+  const pesos = (state.medidas || []).filter((m) => m.tipo === "peso" && Number(String(m.valor).replace(",", ".")) > 0 && m.date <= data)
+    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : String(a.time || "").localeCompare(String(b.time || ""))));
+  const u = pesos[pesos.length - 1];
+  return u ? { valor: Math.round(Number(String(u.valor).replace(",", ".")) * 10) / 10, date: u.date, time: u.time || "", doDia: u.date === data } : null;
+}
+function dataDoFormularioTreino() {
+  const el = document.getElementById("treino-data");
+  return (el && el.value) || state.treinoData || today();
+}
+// Maior número de repetições numa série, por exercício com o peso do corpo: { "Barra fixa (pull-up)": { reps, series } }
+function repsDoTreino(t) {
+  const out = {};
+  (t.gruposMusculares || []).forEach((g) => (g.exercicios || []).forEach((e) => {
+    if (!exercicioPesoCorpo(e.exercicio)) return;
+    const reps = Number(e.repeticoes);
+    if (!(reps > 0)) return;
+    if (!out[e.exercicio] || reps > out[e.exercicio].reps) out[e.exercicio] = { reps: reps, series: e.series, grupo: g.grupo };
+  }));
+  return out;
+}
 // Recordes batidos por um treino em relação a TODOS os treinos anteriores a ele (o primeiro registro de
 // um exercício não conta como recorde).
 function recordesDoTreino(t) {
@@ -7064,9 +7157,16 @@ function recordesDoTreino(t) {
   if (t.esporte === "Musculação") {
     const atual = rmsDoTreino(t);
     Object.keys(atual).forEach((nome) => {
+      if (exercicioPesoCorpo(nome)) return;
       let melhor = null;
       anteriores.forEach((x) => { if (x.esporte !== "Musculação") return; const r = rmsDoTreino(x)[nome]; if (r && (melhor == null || r.rm > melhor)) melhor = r.rm; });
       if (melhor != null && atual[nome].rm > melhor + 0.05) out.push({ tipo: "forca", nome: nome, valor: atual[nome].rm, antes: melhor });
+    });
+    const repsAtual = repsDoTreino(t);
+    Object.keys(repsAtual).forEach((nome) => {
+      let melhor = null;
+      anteriores.forEach((x) => { if (x.esporte !== "Musculação") return; const r = repsDoTreino(x)[nome]; if (r && (melhor == null || r.reps > melhor)) melhor = r.reps; });
+      if (melhor != null && repsAtual[nome].reps > melhor) out.push({ tipo: "reps", nome: nome, valor: repsAtual[nome].reps, antes: melhor });
     });
   }
   if (ESPORTES_COM_DISTANCIA.includes(t.esporte) && t.distanciaKm) {
@@ -7084,6 +7184,7 @@ function recordesDoTreino(t) {
   return out;
 }
 function textoRecorde(r) {
+  if (r.tipo === "reps") return r.nome + ": " + r.valor + " repetições numa série (antes " + r.antes + ")";
   if (r.tipo === "forca") return r.nome + ": força estimada " + formatNumber(r.valor, 1) + " kg (antes " + formatNumber(r.antes, 1) + ")";
   if (r.tipo === "distancia") return r.nome + ": maior distância, " + formatNumber(r.valor, 1) + " km (antes " + formatNumber(r.antes, 1) + ")";
   return r.nome + ": melhor pace, " + formatarPace(r.valor) + " (antes " + formatarPace(r.antes) + ")";
@@ -7093,14 +7194,271 @@ function avisarRecordesDoTreino(t) {
   if (!recs.length) return;
   setTimeout(() => toastSuccess("🏆 " + (recs.length === 1 ? "Novo recorde! " : recs.length + " recordes! ") + recs.map(textoRecorde).join(" · ") + "."), 900);
 }
+// ===== Recordes: etiqueta que diz o que foi, comparação e quadro de melhores desempenhos (v2.57) =====
+function recTitulo(r) { return r.tipo === "distancia" ? "Maior distância" : r.tipo === "pace" ? "Melhor pace" : r.nome; }
+function recValorTxt(tipo, v) {
+  if (tipo === "forca") return formatNumber(v, 1) + " kg";
+  if (tipo === "distancia") return formatNumber(v, 1) + " km";
+  if (tipo === "reps") return v + (v === 1 ? " repetição" : " repetições");
+  return formatarPace(v);
+}
+function recGanhoTxt(r) {
+  if (r.tipo === "pace") { const sTot = Math.round((r.antes - r.valor) * 60); return "−" + Math.floor(sTot / 60) + ":" + String(sTot % 60).padStart(2, "0") + "/km"; }
+  if (r.tipo === "reps") return "+" + (r.valor - r.antes) + " rep.";
+  return "+" + formatNumber(r.valor - r.antes, 1) + (r.tipo === "forca" ? " kg" : " km");
+}
+// Valor de um treino numa "chave" de recorde (null se o treino não tem esse dado).
+function recValorDoTreino(tipo, nome, t) {
+  if (tipo === "forca") { if (t.esporte !== "Musculação") return null; const r = rmsDoTreino(t)[nome]; return r ? r.rm : null; }
+  if (tipo === "reps") { if (t.esporte !== "Musculação") return null; const r = repsDoTreino(t)[nome]; return r ? r.reps : null; }
+  if (t.esporte !== nome || !t.distanciaKm) return null;
+  if (tipo === "distancia") return Number(t.distanciaKm);
+  return t.paceMinPorKm && Number(t.distanciaKm) >= 3 ? Number(t.paceMinPorKm) : null;
+}
+// Linha do tempo de TODO o histórico pra uma chave: base (1º registro), cada recorde batido e cada vez que a
+// pessoa IGUALOU o melhor resultado vigente sem superar (pedido do usuário: "quantas vezes igualou").
+function recHistorico(tipo, nome) {
+  const menorMelhor = tipo === "pace";
+  const tol = tipo === "pace" ? 0.005 : tipo === "reps" ? 0 : 0.05;
+  const ord = state.treinos.filter((t) => recValorDoTreino(tipo, nome, t) != null).sort((a, b) => (treinoAntesDe(a, b) ? -1 : 1));
+  let melhor = null, base = null;
+  const eventos = [];
+  ord.forEach((t) => {
+    const v = recValorDoTreino(tipo, nome, t);
+    if (melhor == null) { melhor = v; base = { t: t, valor: v }; return; }
+    const supera = menorMelhor ? v < melhor - tol : v > melhor + tol;
+    const iguala = !supera && Math.abs(v - melhor) <= tol;
+    if (supera) { eventos.push({ tipo: "recorde", t: t, valor: v, antes: melhor }); melhor = v; }
+    else if (iguala) eventos.push({ tipo: "igual", t: t, valor: v });
+  });
+  return { base: base, eventos: eventos, melhor: melhor };
+}
+// Treino em que o valor "antes" de um recorde foi feito (pra dizer "antes: 4,1 km em 20/09").
+function recDataDoAnterior(r, t) {
+  const h = recHistorico(r.tipo, r.nome);
+  let dono = h.base ? h.base.t : null;
+  for (const e of h.eventos) { if (e.t.id === t.id) break; if (e.tipo === "recorde") dono = e.t; }
+  return dono;
+}
+function recDetalheSessao(tipo, nome, t) {
+  if (tipo === "forca") { const s = rmsDoTreino(t)[nome]; return s ? (s.series || 1) + "×" + s.reps + " · " + formatNumber(s.peso, 0) + " kg" : ""; }
+  if (tipo === "reps") { const s = repsDoTreino(t)[nome]; return s ? (s.series || 1) + "×" + s.reps : ""; }
+  if (tipo === "distancia") return formatarDuracao(t.duracaoMin);
+  return formatNumber(t.distanciaKm, 2) + " km";
+}
+function acaoAlternarRecordesTreino(id) {
+  const abertos = state.recordesAbertos || {};
+  abertos[id] = !abertos[id];
+  state.recordesAbertos = abertos;
+  render();
+}
+function acaoAbrirRecordeTreino(id) { state.recordeModal = id; render(); }
+function acaoFecharRecordeTreino() { state.recordeModal = null; render(); }
+function recordeTreinoModalTemplate() {
+  if (state.recordeModal == null) return "";
+  const t = state.treinos.find((x) => String(x.id) === String(state.recordeModal));
+  if (!t) return "";
+  const recs = recordesDoTreino(t);
+  if (!recs.length) return "";
+  const dm = (d) => dataCurta(d).slice(0, 5);
+  const cabecalhos = recs.map((r) => {
+    const ant = recDataDoAnterior(r, t);
+    const pct = r.tipo === "distancia" || r.tipo === "forca" ? " (+" + Math.round(((r.valor - r.antes) / r.antes) * 100) + "%)" : "";
+    return '<div class="guia-momento atual"><div class="guia-momento-head"><span>' + esc(recTitulo(r)) + ": " + recValorTxt(r.tipo, r.valor) + '</span><span class="guia-aqui">Recorde</span></div>' +
+      '<p class="guia-linha">Antes: ' + recValorTxt(r.tipo, r.antes) + (ant ? " em " + dm(ant.date) : "") + " · <b>" + recGanhoTxt(r) + "</b>" + pct + "</p></div>";
+  }).join("");
+  let corpo = "";
+  if (t.esporte === "Musculação") {
+    corpo = recs.map((r) => {
+      const hist = state.treinos.filter((x) => recValorDoTreino(r.tipo, r.nome, x) != null && !treinoAntesDe(t, x)).sort((a, b) => (treinoAntesDe(a, b) ? 1 : -1)).slice(0, 6);
+      const linhas = hist.map((x) => '<tr class="' + (x.id === t.id ? "atual" : "") + '"><td>' + dm(x.date) + " " + esc(x.horaInicio || "") + "</td><td>" + recDetalheSessao(r.tipo, r.nome, x) + "</td><td" + (x.id === t.id ? ' class="pr"' : "") + ">" +
+        (r.tipo === "reps" ? recValorDoTreino(r.tipo, r.nome, x) + " rep." : formatNumber(recValorDoTreino(r.tipo, r.nome, x), 1) + " kg") + (x.id === t.id ? " 🏆" : "") + "</td></tr>").join("");
+      return '<div class="rec-h">' + esc(r.nome) + " <small>" + recGanhoTxt(r) + " sobre o recorde anterior</small></div>" +
+        '<table class="rec-tab"><tr><th>Dia · hora</th><th>' + (r.tipo === "reps" ? "Séries × reps" : "Séries × reps · carga") + "</th><th>" + (r.tipo === "reps" ? "Melhor série" : "Força est.") + "</th></tr>" + linhas + "</table>";
+    }).join("") +
+    '<p class="rec-nota">Força estimada = carga que você levantaria 1 vez (fórmula de Epley, a partir de carga × repetições). Exercícios com o peso do corpo (barra fixa, flexão, elevação de pernas, abdominais) contam o recorde em repetições numa série.</p>';
+  } else {
+    const mesmos = state.treinos.filter((x) => x.esporte === t.esporte && x.distanciaKm && !treinoAntesDe(t, x)).sort((a, b) => (treinoAntesDe(a, b) ? 1 : -1)).slice(0, 8);
+    const comPace = mesmos.filter((x) => x.id !== t.id && x.paceMinPorKm && Number(x.distanciaKm) >= 3);
+    const melhorPace = comPace.length ? Math.min.apply(null, comPace.map((x) => Number(x.paceMinPorKm))) : null;
+    const recTipos = recs.map((r) => r.tipo);
+    const linhas = mesmos.map((x) => {
+      const atual = x.id === t.id;
+      return '<tr class="' + (atual ? "atual" : "") + '"><td>' + dm(x.date) + " " + esc(x.horaInicio || "") + "</td><td" + (atual && recTipos.includes("distancia") ? ' class="pr"' : "") + ">" + formatNumber(x.distanciaKm, 2) + " km" + (atual && recTipos.includes("distancia") ? " 🏆" : "") + "</td>" +
+        "<td" + (atual && recTipos.includes("pace") ? ' class="pr"' : "") + ">" + (x.paceMinPorKm ? formatarPace(x.paceMinPorKm).replace(" min/km", "") : "—") + (atual && recTipos.includes("pace") ? " 🏆" : !atual && melhorPace != null && Number(x.paceMinPorKm) === melhorPace ? " ⭐" : "") + "</td><td>" + (x.fcMedia || "—") + "</td></tr>";
+    }).join("");
+    const atualPace = Number(t.paceMinPorKm);
+    let notaPace = "";
+    if (!recTipos.includes("pace") && melhorPace != null && atualPace && Number(t.distanciaKm) >= 3) {
+      const dif = Math.round((atualPace - melhorPace) * 60);
+      notaPace = dif > 0 ? " Nesta " + esc(t.esporte.toLowerCase()) + " o pace foi " + Math.floor(dif / 60) + ":" + String(dif % 60).padStart(2, "0") + "/km mais lento que o seu melhor." : "";
+    }
+    corpo = '<div class="rec-h">Seus últimos treinos de ' + esc(t.esporte.toLowerCase()) + " <small>" + (mesmos.length < 8 ? "todos os " + mesmos.length : "últimos 8") + "</small></div>" +
+      '<table class="rec-tab"><tr><th>Dia · hora</th><th>Distância</th><th>Pace</th><th>FC</th></tr>' + linhas + "</table>" +
+      '<p class="rec-nota">🏆 recorde batido neste treino' + (melhorPace != null ? " · ⭐ seu melhor pace até aqui (em treinos de 3 km ou mais)" : "") + "." + notaPace + "</p>";
+  }
+  return '' +
+    '<div class="modal-overlay" onclick="if(event.target===this){acaoFecharRecordeTreino();}">' +
+    '<div class="modal-card nutrient-info-modal">' +
+      '<div class="meal-detalhe-head"><div class="nutrient-info-modal-title"><div class="nutrient-icon" style="background:#fbf0dc;color:#a86a12">🏆</div>' +
+        "<h2>" + esc(nomeEsporteExibicao(t)) + " de " + dm(t.date) + (t.horaInicio ? " · " + esc(t.horaInicio) : "") + "</h2></div>" +
+      '<button class="meal-detalhe-close" aria-label="Fechar" onclick="acaoFecharRecordeTreino()">' + icon("x") + "</button></div>" +
+      (recs.length > 1 && t.esporte === "Musculação" ? '<div class="guia-momento atual"><div class="guia-momento-head"><span>' + recs.length + " recordes neste treino</span></div><p class=\"guia-linha\">Cada exercício comparado com as suas últimas vezes nele.</p></div>" : cabecalhos) +
+      corpo +
+    "</div></div>";
+}
+// Etiqueta de recordes no treino: 1 recorde já diz o que foi (toque = comparação); 2+ abre a lista ali mesmo.
+function recordeChipsHtml(t) {
+  const recs = recordesDoTreino(t);
+  if (!recs.length) return { chip: "", lista: "" };
+  if (recs.length === 1) {
+    const r = recs[0];
+    return { chip: '<button type="button" class="trx-chip pr rec-chip-btn" onclick="event.stopPropagation(); acaoAbrirRecordeTreino(\'' + t.id + '\')">🏆 ' + esc(recTitulo(r)) + " · " + recValorTxt(r.tipo, r.valor) + " (" + recGanhoTxt(r) + ")</button>", lista: "" };
+  }
+  const aberto = state.recordesAbertos && state.recordesAbertos[t.id];
+  return {
+    chip: '<button type="button" class="trx-chip pr rec-chip-btn" onclick="event.stopPropagation(); acaoAlternarRecordesTreino(\'' + t.id + '\')">🏆 ' + recs.length + " recordes " + (aberto ? "▴" : "▾") + "</button>",
+    lista: aberto ? '<div class="rec-lista">' + recs.map((r) => "<div><b>" + esc(recTitulo(r)) + "</b>: " + recValorTxt(r.tipo, r.valor) + " (antes " + recValorTxt(r.tipo, r.antes) + ")</div>").join("") +
+      '<div style="text-align:right;margin-top:4px"><button type="button" class="rec-link" onclick="event.stopPropagation(); acaoAbrirRecordeTreino(\'' + t.id + '\')">Comparar com os últimos treinos ›</button></div></div>' : "",
+  };
+}
+// Quadro "Melhores desempenhos" da Análise de treinos -- sempre TODO o histórico (independe do período do
+// relatório); só entram os exercícios/provas com pelo menos 1 recorde depois do 1º registro (pedido do usuário).
+function acaoAlternarRecordeQuadro(chave) { state.recordeQuadroAberto = state.recordeQuadroAberto === chave ? null : chave; render(); }
+function trxRecordesHtml(todosAbertos) {
+  const dm = (d) => dataCurta(d).slice(0, 5);
+  const chaves = {};
+  state.treinos.forEach((t) => recordesDoTreino(t).forEach((r) => { chaves[r.tipo + "|" + r.nome] = r; }));
+  const itens = Object.keys(chaves).map((k) => {
+    const r = chaves[k], h = recHistorico(r.tipo, r.nome);
+    const recs = h.eventos.filter((e) => e.tipo === "recorde");
+    const ult = recs[recs.length - 1];
+    const empates = h.eventos.filter((e) => e.tipo === "igual").length;
+    let grupo = "";
+    if (r.tipo === "forca") { const s = rmsDoTreino(ult.t)[r.nome]; grupo = s ? s.grupo : ""; }
+    if (r.tipo === "reps") { const s = repsDoTreino(ult.t)[r.nome]; grupo = s ? s.grupo : ""; }
+    return { chave: k, r: r, h: h, recs: recs, ult: ult, empates: empates, esporte: r.tipo === "forca" || r.tipo === "reps" ? "Musculação" : r.nome, grupo: grupo || "Outros" };
+  });
+  if (!itens.length) return '<p class="rel-vazio">Ainda não há recordes: eles aparecem quando você supera um resultado já registrado.</p>';
+  const linha = (x) => {
+    const aberto = todosAbertos || state.recordeQuadroAberto === x.chave;
+    const evol = aberto ? '<div class="rec-evol"><b>Evolução:</b> ' + recValorTxt(x.r.tipo, x.h.base.valor) + ' <span class="rec-cinza">(1º registro, ' + dm(x.h.base.t.date) + ")</span>" +
+      x.h.eventos.map((e) => (e.tipo === "recorde" ? " → <b>" + recValorTxt(x.r.tipo, e.valor) + "</b>" : " · igualou " + recValorTxt(x.r.tipo, e.valor)) + ' <span class="rec-cinza">(' + dm(e.t.date) + (e.t.horaInicio ? " " + esc(e.t.horaInicio) : "") + ")</span>").join("") + "</div>" : "";
+    return '<div class="rec-row" onclick="acaoAlternarRecordeQuadro(\'' + esc(x.chave).replace(/'/g, "") + '\')"><div class="rec-row-top"><span><b>' + esc(recTitulo(x.r)) + "</b> " + recValorTxt(x.r.tipo, x.h.melhor) + "</span>" +
+      '<span class="rec-vezes">🏆 ' + x.recs.length + "×" + (x.empates ? " · = " + x.empates + "×" : "") + " " + (aberto ? "▴" : "▾") + "</span></div>" +
+      '<div class="rec-row-sub">' + dm(x.ult.t.date) + (x.ult.t.horaInicio ? " às " + esc(x.ult.t.horaInicio) : "") + " · " + recDetalheSessao(x.r.tipo, x.r.nome, x.ult.t) + "</div>" + evol + "</div>";
+  };
+  const esportes = Array.from(new Set(itens.map((x) => x.esporte))).sort((a, b) => (a === "Musculação" ? 1 : b === "Musculação" ? -1 : a.localeCompare(b)));
+  let html = '<p class="rec-nota" style="margin-top:0">Seus melhores resultados em <b>todo o histórico</b> (não só no período do relatório). "🏆 3×" = vezes que você bateu o recorde; "= 2×" = vezes que igualou sem superar. Toque numa linha pra ver cada dia.</p>';
+  esportes.forEach((esp) => {
+    html += '<div class="rec-sport">' + emojiEsporte(esp) + " " + esc(esp) + "</div>";
+    const doEsp = itens.filter((x) => x.esporte === esp);
+    if (esp === "Musculação") {
+      const ordemGrupos = (typeof GRUPOS_MUSCULARES !== "undefined" ? GRUPOS_MUSCULARES.map((g) => g.label) : []);
+      const grupos = Array.from(new Set(doEsp.map((x) => x.grupo))).sort((a, b) => { const ia = ordemGrupos.indexOf(a), ib = ordemGrupos.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+      grupos.forEach((g) => { html += '<div class="rec-grupo">' + esc(g) + "</div>" + doEsp.filter((x) => x.grupo === g).sort((a, b) => b.recs.length - a.recs.length).map(linha).join(""); });
+    } else html += doEsp.sort((a, b) => (a.r.tipo === "distancia" ? -1 : 1)).map(linha).join("");
+  });
+  html += '<p class="rec-nota">Força estimada pela fórmula de Epley (carga × repetições). Exercícios com o peso do corpo contam repetições numa série. Pace só conta em treinos de 3 km ou mais.</p>';
+  return html;
+}
 // Chips do treino na lista de hoje/histórico: esforço e carga, rolas e recordes.
+// ===== vitamina D de treino ao ar livre: aviso e legenda (v2.56, pedido do usuário) =====
+// Índice UV máximo durante o treino (mesma interpolação hora a hora do cálculo da vitamina D).
+function uvMaxNoTreino(t, uvHorario) {
+  const ini = horaParaDecimal(t.horaInicio), fim = horaParaDecimal(t.horaFim);
+  let max = 0;
+  for (let h = ini; h <= fim; h += 5 / 60) max = Math.max(max, uvIndexNaHora(h, uvHorario));
+  return Math.round(max * 10) / 10;
+}
+// Janela do dia em que o índice UV ficou em 3 ou mais na localização -- é a faixa em que o sol produz
+// vitamina D de forma relevante (OMS: UV 3+ = sol forte o bastante pra exigir proteção). null se não houve.
+function janelaUVBoa(uvHorario) {
+  if (!uvHorario || !uvHorario.uv) return null;
+  const horas = uvHorario.uv.map((v, i) => (v != null && v >= 3 ? i : -1)).filter((i) => i >= 0);
+  if (!horas.length) return null;
+  return { de: horas[0], ate: horas[horas.length - 1], uvPico: Math.max.apply(null, uvHorario.uv.filter((v) => v != null)) };
+}
+function textoJanelaUV(j) { return j ? "entre " + String(j.de).padStart(2, "0") + "h e " + String(j.ate).padStart(2, "0") + "h" : null; }
+// Localização ATUAL do aparelho (mesma aproximação já usada em Exposição Solar) + índice UV do dia do treino.
+function analisarSolDoTreino(t) {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) { reject(new Error("sem geolocalização")); return; }
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const lat = pos.coords.latitude, lon = pos.coords.longitude;
+      const buscaUV = t.date === today() ? buscarIndiceUVAtual(lat, lon) : buscarIndiceUVHistorico(lat, lon, t.date);
+      buscaUV.then((uvHorario) => {
+        const info = { uvMax: uvMaxNoTreino(t, uvHorario), janela: janelaUVBoa(uvHorario), uvHorario: uvHorario, local: "" };
+        buscarLocalizacaoTexto(lat, lon).then((loc) => { info.local = [loc.cidade, loc.estado].filter(Boolean).join(", "); resolve(info); }).catch(() => resolve(info));
+      }).catch(reject);
+    }, reject, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+  });
+}
+function textoMotivoSemVitaminaD(info) {
+  const onde = info.local ? " em " + info.local : "";
+  const janela = textoJanelaUV(info.janela);
+  return "o índice UV durante o treino" + onde + " foi de no máximo " + formatNumber(info.uvMax, 1) + " (sol baixo ou encoberto: quase não há raio UVB pra pele produzir vitamina D)." +
+    (janela ? " Nesse dia, o sol bom pra vitamina D" + onde + " foi " + janela + "." : " Nesse dia, o índice UV não chegou a 3" + onde + ".");
+}
+// Registro de vitamina D criado a partir do treino (ver salvarVitaminaDDoTreino()).
+function vitaminaDDoTreino(t) {
+  return state.meals.find((m) => m.date === t.date && m.name === "Exposição Solar" && m.time === t.horaInicio && (m.detected || []).includes("Exposição solar (durante o treino)")) || null;
+}
+function acaoExplicarVitaminaDTreino(id) {
+  const t = state.treinos.find((x) => String(x.id) === String(id));
+  if (!t) return;
+  state.vitDTreino = { id: t.id, status: "carregando" };
+  render();
+  analisarSolDoTreino(t).then((info) => { if (state.vitDTreino && state.vitDTreino.id === t.id) { state.vitDTreino = Object.assign({ id: t.id, status: "ok" }, info); render(); } })
+    .catch(() => { if (state.vitDTreino && state.vitDTreino.id === t.id) { state.vitDTreino = { id: t.id, status: "erro" }; render(); } });
+}
+function acaoFecharVitaminaDTreino() { state.vitDTreino = null; render(); }
+function vitDTreinoModalTemplate() {
+  const v = state.vitDTreino;
+  if (!v) return "";
+  const t = state.treinos.find((x) => x.id === v.id);
+  if (!t) return "";
+  const reg = vitaminaDDoTreino(t);
+  let corpo;
+  if (v.status === "carregando") corpo = '<p class="guia-linha">Consultando o índice UV da sua localização…</p>';
+  else if (v.status === "erro") corpo = '<p class="guia-linha">Não foi possível obter sua localização ou o índice UV agora (localização não liberada ou sem internet).</p>' +
+    '<p class="guia-linha">Regra geral: a pele só produz vitamina D com o sol alto, quando o índice UV está em 3 ou mais (no Nordeste, mais ou menos das 8–9h às 15h). Antes das 6h e depois das 18h, praticamente nada.</p>';
+  else {
+    const onde = v.local ? " em " + esc(v.local) : "";
+    const janela = textoJanelaUV(v.janela);
+    corpo = '<p class="guia-linha"><b>Índice UV durante o treino' + onde + ':</b> máx. ' + formatNumber(v.uvMax, 1) + (v.uvMax < 1 ? " (sol baixo ou encoberto)" : v.uvMax < 3 ? " (sol fraco)" : " (sol forte)") + ".</p>" +
+      '<p class="guia-linha"><b>Sol bom pra vitamina D nesse dia' + onde + ':</b> ' + (janela ? janela + " (índice UV 3 ou mais; pico de " + formatNumber(v.janela.uvPico, 1) + ")" : "o índice UV não chegou a 3") + ".</p>";
+  }
+  return '' +
+    '<div class="modal-overlay" onclick="if(event.target===this){acaoFecharVitaminaDTreino();}">' +
+    '<div class="modal-card nutrient-info-modal">' +
+      '<div class="meal-detalhe-head"><div class="nutrient-info-modal-title">' +
+        '<div class="nutrient-icon" style="background:#fdf3d8;color:#c99a1c">' + icon("sun") + "</div>" +
+        "<h2>Vitamina D · " + esc(nomeEsporteExibicao(t)) + " " + esc(dataCurta(t.date).slice(0, 5)) + " " + esc(t.horaInicio) + "–" + esc(t.horaFim) + "</h2>" +
+      "</div>" +
+      '<button class="meal-detalhe-close" aria-label="Fechar" onclick="acaoFecharVitaminaDTreino()">' + icon("x") + "</button></div>" +
+      '<div class="guia-momento atual"><div class="guia-momento-head"><span>' + (reg ? "Creditada: " + formatVitaminaDComUI(reg.vitD || 0, 1) : "Não creditada") + "</span></div>" +
+        (reg ? '<p class="guia-linha">Já está no Diário de Refeições como "Exposição Solar".</p>' : "") + "</div>" +
+      corpo +
+      '<div class="nutrient-info-secao"><h3>Como aproveitar o sol</h3><ul class="nutrient-info-lista">' +
+        "<li>10 a 15 min com braços e pernas expostos, na janela de índice UV 3 ou mais, já rendem bem (pele mais escura precisa de mais tempo).</li>" +
+        "<li>Regra da sombra: se a sua sombra está mais curta que você, o sol está alto o bastante.</li>" +
+        "<li>Treino de madrugada, ao entardecer ou à noite praticamente não produz vitamina D, mesmo ao ar livre.</li>" +
+      "</ul></div>" +
+      '<p class="nutrient-info-fonte">' + icon("help") + " Usa a localização atual do aparelho como aproximação de onde foi o treino. Índice UV real: Open-Meteo. Referência de índice UV: OMS, Global Solar UV Index (2002).</p>" +
+    "</div></div>";
+}
 function treinoChipsExtrasHtml(t) {
   const chips = [];
+  if (t.ambiente === "aberto" && t.horaInicio && t.horaFim) {
+    const reg = vitaminaDDoTreino(t);
+    chips.push('<button type="button" class="trx-chip" style="cursor:pointer;border:0" onclick="event.stopPropagation(); acaoExplicarVitaminaDTreino(\'' + t.id + '\')">☀️ ' + (reg ? "vit. D " + formatVitaminaDComUI(reg.vitD || 0, 1) : "vit. D não creditada · por quê?") + "</button>");
+  }
   if (t.esforco) chips.push('<span class="trx-chip rpe">esforço ' + t.esforco + " · carga " + formatNumber(cargaDoTreino(t)) + "</span>");
   if (t.rolas) chips.push('<span class="trx-chip">' + t.rolas + (t.rolas === 1 ? " rola" : " rolas") + " × " + (t.rolaMin || 5) + " min</span>");
-  const n = recordesDoTreino(t).length;
-  if (n) chips.push('<span class="trx-chip pr">🏆 ' + n + (n === 1 ? " recorde" : " recordes") + "</span>");
-  return chips.length ? '<div class="trx-chips">' + chips.join("") + "</div>" : "";
+  const rec = recordeChipsHtml(t);
+  if (rec.chip) chips.push(rec.chip);
+  return chips.length ? '<div class="trx-chips">' + chips.join("") + "</div>" + rec.lista : "";
 }
 
 // ----- progressão no "montar treino" -----
@@ -7380,7 +7738,7 @@ function trxPlano(de, fim) {
 }
 
 // ----- templates da análise -----
-const TRX_SECOES = [["forca", "🏋️ Força"], ["cond", "🏃 Condicionamento"], ["carga", "🔋 Carga e recuperação"], ["corpo", "🍽️ Nutrição e corpo"]];
+const TRX_SECOES = [["forca", "🏋️ Força"], ["cond", "🏃 Condicionamento"], ["carga", "🔋 Carga e recuperação"], ["corpo", "🍽️ Nutrição e corpo"], ["recordes", "🏆 Melhores desempenhos"]];
 function trxKpi(l, n, dd, cor) { return '<div class="rel-kpi"><div class="l">' + l + '</div><div class="n"' + (cor ? ' style="color:' + cor + '"' : "") + ">" + n + '</div><div class="d">' + dd + "</div></div>"; }
 function trxCard(num, titulo, ex, corpo) { return '<div class="rel-card"><div class="rel-card-t"><span class="num">' + num + "</span> " + titulo + (ex ? ' <span class="ex">· ' + ex + "</span>" : "") + "</div>" + corpo + "</div>"; }
 function trxVazio(txt) { return '<p class="rel-vazio">' + txt + "</p>"; }
@@ -7619,7 +7977,7 @@ function analiseDesempenhoTemplate(gerada) {
   const d = calcularDesempenho(gerada.de, gerada.ate);
   if (!d.temDados) return '<div class="rel-box" style="margin-top:18px"><p class="rel-vazio">Nenhum treino registrado nesse período.</p></div>';
   const sec = TRX_SECOES.some((s) => s[0] === state.analiseTreinoSecao) ? state.analiseTreinoSecao : "forca";
-  const corpo = sec === "forca" ? trxForcaHtml(d) : sec === "cond" ? trxCondHtml(d) : sec === "carga" ? trxCargaHtml(d) : trxCorpoHtml(d);
+  const corpo = sec === "forca" ? trxForcaHtml(d) : sec === "cond" ? trxCondHtml(d) : sec === "carga" ? trxCargaHtml(d) : sec === "recordes" ? trxRecordesHtml(false) : trxCorpoHtml(d);
   return '<div class="rel-box" id="trx-resultado" style="margin-top:18px">' +
     '<div class="rel-head"><span>Treinos: ' + relDiaMes(d.de) + " a " + relDiaMes(d.ate) + "</span></div>" +
     '<div class="rel-sub">' + d.nDias + " dias · " + d.treinos.length + (d.treinos.length === 1 ? " treino" : " treinos") + " em " + d.diasComTreino + (d.diasComTreino === 1 ? " dia" : " dias") + " · " + formatarDuracao(d.minutos) + " de treino</div>" +
@@ -7645,7 +8003,7 @@ function acaoImprimirAnaliseTreino() {
   const relFake = { peso: pesoAtual ? { fim: Number(pesoAtual.valor), fimDate: pesoAtual.date } : null };
   // Mesmo cabeçalho/rodapé do relatório do Diário (relatorioImpressaoHtml()), com as 4 seções em sequência.
   root.innerHTML = relImpressaoTopoHtml("Relatório de Treinos", { de: d.de, fim: d.ate, nDias: d.nDias, peso: relFake.peso }) +
-    '<div class="rel-box">' + trxKpisTopo(d) + titulo("🏋️ Força") + trxForcaHtml(d) + titulo("🏃 Condicionamento") + trxCondHtml(d) + titulo("🔋 Carga e recuperação") + trxCargaHtml(d) + titulo("🍽️ Nutrição e corpo") + trxCorpoHtml(d) +
+    '<div class="rel-box">' + trxKpisTopo(d) + titulo("🏋️ Força") + trxForcaHtml(d) + titulo("🏃 Condicionamento") + trxCondHtml(d) + titulo("🔋 Carga e recuperação") + trxCargaHtml(d) + titulo("🍽️ Nutrição e corpo") + trxCorpoHtml(d) + titulo("🏆 Melhores desempenhos") + trxRecordesHtml(true) +
     '<div class="rel-conclusao">' + trxResumo(d) + "</div></div>" +
     '<p class="pr-aviso">As referências deste relatório são gerais e não substituem a orientação de profissional de educação física, nutricionista ou médico. Dados registrados pelo próprio usuário no NutriTrack e no relógio Garmin.</p>';
   root.dataset.dono = "treinos";
@@ -8695,7 +9053,7 @@ function historyDayCardTemplate(date) {
         icon("chevron", "history-day-chevron") + "</span>" +
       "</div>" +
       (expandido
-        ? '<div class="history-day-meals">' + dayMeals.map((m) => '<div class="history-day-meal" onclick="acaoAbrirDetalheRefeicao(' + m.id + ')"><span>' + esc(m.name) + "</span><span>" + formatNumber(m.calories) + " kcal</span></div>").join("") + "</div>"
+        ? '<div class="history-day-meals">' + dayMeals.map((m) => { const pg = pesoComidaRefeicao(m); return '<div class="history-day-meal" onclick="acaoAbrirDetalheRefeicao(' + m.id + ')"><span>' + esc(m.name) + "</span><span>" + (pg && pg.gramas ? "≈ " + formatNumber(pg.gramas, 0) + " g · " : "") + formatNumber(m.calories) + " kcal</span></div>"; }).join("") + "</div>"
         : ""
       ) +
     "</div>";
@@ -9180,7 +9538,14 @@ function avisarSemVitaminaD(treino, motivo) {
 }
 function registrarVitaminaDDoTreino(treino) {
   if (!treinoElegivelParaVitaminaD(treino.ambiente)) return;
-  if (!treinoTemJanelaDeLuzSolar(treino.horaInicio, treino.horaFim)) return;
+  // v2.56 (pedido do usuário): treino ao ar livre fora da janela de luz solar não é mais descartado em
+  // silêncio -- consulta o índice UV real da localização e avisa por quê não rendeu vitamina D, e qual foi a
+  // janela boa de sol naquele dia/local (ver analisarSolDoTreino()).
+  if (!treinoTemJanelaDeLuzSolar(treino.horaInicio, treino.horaFim)) {
+    analisarSolDoTreino(treino).then((info) => avisarSemVitaminaD(treino, textoMotivoSemVitaminaD(info)))
+      .catch(() => avisarSemVitaminaD(treino, "o treino foi fora do horário de sol (antes das 6h ou depois das 18h), quando quase não há raio UVB pra pele produzir vitamina D."));
+    return;
+  }
   const tipoPele = state.usuario && state.usuario.tipoPele;
   if (!tipoPele) { avisarSemVitaminaD(treino, "cadastre seu tipo de pele no Perfil para habilitar esse cálculo automático."); return; }
   if (!navigator.geolocation) { avisarSemVitaminaD(treino, "este navegador não tem suporte a localização automática."); return; }
@@ -9190,7 +9555,12 @@ function registrarVitaminaDDoTreino(treino) {
       const buscaUV = treino.date === today() ? buscarIndiceUVAtual(lat, lon) : buscarIndiceUVHistorico(lat, lon, treino.date);
       buscaUV.then((uvHorario) => {
         const resultado = calcularVitaminaDSolPorUV(treino.horaInicio, treino.horaFim, uvHorario, tipoPele);
-        if (!resultado || !resultado.mcg) { avisarSemVitaminaD(treino, "o índice UV real confirmado nesse horário/local foi muito baixo (nuvens fechadas ou sol ainda fraco)."); return; }
+        if (!resultado || !resultado.mcg) {
+          const base = { uvMax: uvMaxNoTreino(treino, uvHorario), janela: janelaUVBoa(uvHorario), local: "" };
+          buscarLocalizacaoTexto(lat, lon).then((loc) => { base.local = [loc.cidade, loc.estado].filter(Boolean).join(", "); avisarSemVitaminaD(treino, textoMotivoSemVitaminaD(base)); })
+            .catch(() => avisarSemVitaminaD(treino, textoMotivoSemVitaminaD(base)));
+          return;
+        }
         const detalheBase = "índice UV real" + (resultado.condicaoTempo ? " · " + resultado.condicaoTempo : "");
         // Cidade/estado/país é só pra EXIBIR de onde veio a leitura (mesmo espírito de
         // localizacaoTextoFormatada()) -- uma falha aqui não pode travar o crédito da vitamina D, que já
@@ -9713,7 +10083,8 @@ function montarIncluirGrupo(gid, hist) {
   lista.forEach((x) => {
     const k = gid + "::" + x.h.id;
     const prog = progressaoExercicio(x.h);
-    if (!m.itens[k]) m.itens[k] = { marcado: x.ultimaData === ultimaData, series: x.series || "", repeticoes: x.repeticoes || "", peso: prog && prog.tipo === "subir" ? prog.peso : x.peso || "" };
+    const pcM = exercicioPesoCorpo(x.h.label) ? pesoCorpoNaData(today()) : null;
+    if (!m.itens[k]) m.itens[k] = { marcado: x.ultimaData === ultimaData, series: x.series || "", repeticoes: x.repeticoes || "", peso: pcM ? pcM.valor : prog && prog.tipo === "subir" ? prog.peso : x.peso || "" };
   });
 }
 function capturarMontarDom() {
@@ -9823,7 +10194,8 @@ function acaoAbrirMontarPlano(id) {
   // Os outros exercícios já feitos desses grupos aparecem desmarcados, pra poder incluir.
   state.montar.grupos.forEach((gid) => montarExerciciosDoGrupo(gid, hist).forEach((x) => {
     const k = gid + "::" + x.h.id;
-    if (!state.montar.itens[k]) state.montar.itens[k] = { marcado: false, series: x.series || "", repeticoes: x.repeticoes || "", peso: x.peso || "" };
+    const pcM = exercicioPesoCorpo(x.h.label) ? pesoCorpoNaData(today()) : null;
+    if (!state.montar.itens[k]) state.montar.itens[k] = { marcado: false, series: x.series || "", repeticoes: x.repeticoes || "", peso: pcM ? pcM.valor : x.peso || "" };
   }));
   state.planoModalId = null;
   state.montarPlanoId = id;
@@ -11013,7 +11385,8 @@ function mealListTemplate() {
     return '<div class="meal-row" onclick="acaoAbrirDetalheRefeicao(' + m.id + ')"><div class="meal-row-left"><div class="meal-row-icon">' + icon(exposicaoSolar ? "sun" : "utensils") + '</div><div class="meal-row-text"><div class="meal-row-name">' + esc(m.name) + etiquetaTreinoRefeicao(m) + '</div><div class="meal-row-meta">' + icon("clock") + " " + esc(m.time) + " · " + esc(m.detected.join(", ")) + "</div></div></div>" +
     '<div class="meal-row-right"><div class="meal-row-stat">' + (exposicaoSolar
       ? '<div class="meal-row-kcal">' + formatVitaminaDComUI(m.vitD, 1) + " vitamina D</div>"
-      : '<div class="meal-row-kcal">' + formatNumber(m.calories) + " kcal" + percentualTexto + '</div><div class="meal-row-macro">P ' + formatNumber(m.protein, 1) + " · C " + formatNumber(m.carbs, 1) + " · G " + formatNumber(m.fat, 1) + "</div>"
+      : '<div class="meal-row-kcal">' + formatNumber(m.calories) + " kcal" + percentualTexto + '</div><div class="meal-row-macro">P ' + formatNumber(m.protein, 1) + " · C " + formatNumber(m.carbs, 1) + " · G " + formatNumber(m.fat, 1) + "</div>" +
+        (pesoComidaTexto(m) ? '<div class="meal-row-macro">' + esc(pesoComidaTexto(m)) + "</div>" : "")
     ) + "</div>" +
     '<button class="meal-row-edit" aria-label="Editar refeição" onclick="event.stopPropagation(); acaoEditarRefeicao(' + m.id + ')">' + icon("edit") + "</button>" +
     '<button class="meal-row-delete" aria-label="Remover refeição" onclick="event.stopPropagation(); acaoRemoverRefeicao(' + m.id + ')">' + icon("trash") + "</button></div></div>";
@@ -11745,7 +12118,8 @@ function mealDetalheModalTemplate() {
         : '<button class="meal-detalhe-data-editar-btn" onclick="acaoAbrirEdicaoDataRefeicao()">' + icon("edit") + " Corrigir data e horário</button>"
       ) +
       '<div class="meal-detalhe-total"><div class="meal-detalhe-total-row"><span>Total da refeição</span><span>' + formatNumber(m.calories) + " kcal</span></div>" +
-      '<div class="meal-detalhe-total-macros">P ' + formatNumber(m.protein, 1) + " · C " + formatNumber(m.carbs, 1) + " · G " + formatNumber(m.fat, 1) + " · F " + formatNumber(m.fiber, 1) + "</div></div>" +
+      '<div class="meal-detalhe-total-macros">P ' + formatNumber(m.protein, 1) + " · C " + formatNumber(m.carbs, 1) + " · G " + formatNumber(m.fat, 1) + " · F " + formatNumber(m.fiber, 1) + "</div>" +
+      (pesoComidaTexto(m) ? '<div class="meal-detalhe-total-macros">' + esc(pesoComidaTexto(m)) + " · bebidas não entram</div>" : "") + "</div>" +
       (alimentos.length ? alimentos.map((a) => alimentoDetalheTemplate(a)).join("") :
         '<p class="meal-detalhe-sem-dados">' + esc((m.detected || []).join(", ") || "Sem alimentos identificados.") + " — o detalhamento por alimento não está disponível para este registro (salvo antes dessa função existir).</p>"
       ) +
@@ -13678,14 +14052,27 @@ function treinoExercicioLinhaTemplate(grupoId, ex) {
   const dados = state.treinoExerciciosMarcados[chave];
   const marcado = !!dados;
   const domPrefixo = treinoExercicioDomPrefixo(grupoId, ex.id);
+  // Peso do corpo: preenche (e atualiza se a data do treino mudar) enquanto a pessoa não trocou o valor.
+  let pesoCorpoTag = "";
+  if (marcado && exercicioPesoCorpo(ex.label)) {
+    const pc = pesoCorpoNaData(dataDoFormularioTreino());
+    // O valor preenchido sozinho fica guardado à parte (captureFormState() recria o objeto do exercício a cada
+    // render): enquanto o campo tiver esse valor, ele acompanha a data do treino; se a pessoa trocar, respeita.
+    const autoMap = state.pesoCorpoAuto || (state.pesoCorpoAuto = {});
+    const aindaAuto = dados.peso === "" || dados.peso == null || (autoMap[chave] != null && String(dados.peso) === String(autoMap[chave]));
+    if (pc && aindaAuto) { dados.peso = pc.valor; autoMap[chave] = pc.valor; }
+    pesoCorpoTag = '<div class="treino-peso-corpo-tag">' + (pc && String(dados.peso) === String(pc.valor)
+      ? "peso do corpo · " + (pc.doDia ? "registrado " + (pc.date === today() ? "hoje" : "no dia") + (pc.time ? " " + esc(pc.time) : "") : "de " + dataCurta(pc.date).slice(0, 5))
+      : pc ? "peso do corpo registrado: " + formatNumber(pc.valor, 1) + " kg (você alterou)" : "registre seu peso em Medidas pra preencher sozinho") + "</div>";
+  }
   return '<div class="treino-exercicio-linha">' +
     '<label class="treino-exercicio-checkbox"><input type="checkbox" onchange="acaoAlternarExercicio(\'' + chave + '\')"' + (marcado ? " checked" : "") + "/> " + esc(ex.label) + "</label>" +
     (marcado
       ? '<div class="treino-exercicio-campos">' +
           '<input id="' + domPrefixo + '-series" type="number" min="0" step="1" inputmode="numeric" class="treino-exercicio-input" placeholder="Séries" aria-label="Séries de ' + esc(ex.label) + '" value="' + esc(dados.series) + '"/>' +
           '<input id="' + domPrefixo + '-repeticoes" type="number" min="0" step="1" inputmode="numeric" class="treino-exercicio-input" placeholder="Repetições" aria-label="Repetições de ' + esc(ex.label) + '" value="' + esc(dados.repeticoes) + '"/>' +
-          '<input id="' + domPrefixo + '-peso" type="number" min="0" step="0.5" inputmode="decimal" class="treino-exercicio-input" placeholder="Peso (kg)" aria-label="Peso de ' + esc(ex.label) + '" value="' + esc(dados.peso) + '"/>' +
-        "</div>"
+          '<input id="' + domPrefixo + '-peso" type="number" min="0" step="0.1" inputmode="decimal" class="treino-exercicio-input" placeholder="Peso (kg)" aria-label="Peso de ' + esc(ex.label) + '" value="' + esc(dados.peso) + '"/>' +
+        "</div>" + pesoCorpoTag
       : ""
     ) +
   "</div>";
@@ -16889,7 +17276,7 @@ function homeTemplate() {
   return '' +
     '<div class="app-shell">' +
     '<button class="hamburger-btn" onclick="acaoAbrirSidebar()" aria-label="Abrir menu"><span></span></button>' +
-    sidebarTemplate() + editarPerfilTemplate() + sobreAppTemplate() + sugestaoModalTemplate() + garminModalTemplate() + mealDetalheModalTemplate() + nutrientInfoModalTemplate() + exameInfoModalTemplate() + recuperacaoInfoModalTemplate() + cadastrarProdutoModalTemplate() + analiseConsumoDiaModalTemplate() + autonomiaInfoModalTemplate() + planoTreinoModalTemplate() + sugHorarioModalTemplate() + planejarTreinoModalTemplate() + montarPlanoModalTemplate() + guiaPrePosModalTemplate() +
+    sidebarTemplate() + editarPerfilTemplate() + sobreAppTemplate() + sugestaoModalTemplate() + garminModalTemplate() + mealDetalheModalTemplate() + nutrientInfoModalTemplate() + exameInfoModalTemplate() + recuperacaoInfoModalTemplate() + cadastrarProdutoModalTemplate() + analiseConsumoDiaModalTemplate() + autonomiaInfoModalTemplate() + planoTreinoModalTemplate() + sugHorarioModalTemplate() + planejarTreinoModalTemplate() + montarPlanoModalTemplate() + guiaPrePosModalTemplate() + vitDTreinoModalTemplate() + recordeTreinoModalTemplate() +
     '<div class="home-content"><div class="home-inner">' +
     (state.account ? fullHomeTemplate() : lockedTemplate()) +
     "</div></div></div>";
