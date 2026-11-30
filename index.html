@@ -6365,7 +6365,7 @@ function submitPerfil() {
 /* ===================== templates ===================== */
 // Versão exibida no menu, na tela de login e em "Sobre o App" (mesmo padrão do Custódia Digital e do app
 // do escritório). Atualizar junto com o CACHE_NAME do sw.js a cada versão publicada.
-const APP_VERSAO = "2.61";
+const APP_VERSAO = "2.62";
 const APP_VERSAO_DATA = "21/11/2026";
 const DEV = { nome: "EFS Technology", lema: "Soluções digitais sob medida", tel: "83 9 99944-7957", wa: "5583999447957", email: "efstechnology.app@gmail.com" };
 function authVersaoTemplate() {
@@ -10936,7 +10936,8 @@ function descricaoAjustada(alimentos, kProt, kOutros) {
     const mult = (a.values.calories || 0) / food.values.calories;
     if (!(mult > 0)) continue;
     const rico = (a.values.protein || 0) * 4 / Math.max(1, a.values.calories) >= 0.35;
-    const m = mult * (rico ? kProt : kOutros);
+    // Bebidas (ml) mantêm a quantidade original -- não são elas que ajustam a meta (antes viravam 900 ml de limonada).
+    const m = food.ml ? mult : mult * (rico ? kProt : kOutros);
     const termo = food.terms[0];
     // Pedido do usuário: porções pequenas ficam na sugestão, por menores que sejam (só arredonda, com um
     // mínimo de 10 g / 50 ml / meia unidade pra não virar zero).
@@ -10957,6 +10958,94 @@ const SUGESTAO_GENERICAS = {
   leve: [["1 pote de iogurte natural", "30 g de whey protein"], ["1 unidade de banana", "30 g de whey protein"], ["2 unidades de ovo cozido", "1 unidade de pao frances"]],
 };
 function totalDe(itens) { return itens.reduce((sum, f) => addNutrients(sum, f.values), emptyNutrients); }
+// ===== variação das sugestões (v2.62) =====
+// Função de cada alimento na refeição -- usada pra trocar "um pelo outro da mesma função" nas opções 2 e 3.
+// null = não entra nas variações (doces, bebidas, temperos, suplementos, molhos...).
+function papelAlimento(food) {
+  if (!food || food.dose || food.ml) return null;
+  const n = normalizeText(food.label);
+  if (/\b(brigadeiro|doce|bolo|sorvete|chocolate|pudim|mousse|torta|bombom|pacoca|cocada|beijinho|rapadura|leite condensado|goiabada|geleia|mel|acucar|ketchup|maionese|azeite|oleo|manteiga|sal|alho|cebola|limao|molho|tempero|cafe|cha|polivitaminico|suplemento|bendu|chips|refrigerante|cerveja|vinho|smoov|sweet|cachorro|linguica|salsicha|bacon|torresmo|batata palha|batata frita)\b/.test(n)) return null;
+  if (/\b(feijao|fava|lentilha|grao de bico|ervilha)\b/.test(n)) return "leguminosa";
+  if (/\b(queijo|requeijao|cottage)\b/.test(n)) return "queijo";
+  if (/\b(iogurte|coalhada)\b/.test(n)) return "laticinio";
+  if (/\b(ovo|ovos|omelete)\b/.test(n)) return "proteina";
+  if (/\b(banana|manga|mamao|melao|abacaxi|uva|maca|laranja|morango|kiwi|mirtilo|goiaba|melancia|pera|acerola|tangerina|ameixa)\b/.test(n)) return "fruta";
+  if (/\b(alface|tomate|cenoura|brocolis|pepino|couve|abobrinha|abobora|beterraba|repolho|chuchu|vagem|espinafre|rucula|salada|quiabo|maxixe|berinjela|pimentao|milho)\b/.test(n)) return "verdura";
+  const v = food.values || {}, kcal = v.calories || 0;
+  if (kcal <= 0) return null;
+  if (((v.protein || 0) * 4) / kcal >= 0.35) return "proteina";
+  if (((v.carbs || 0) * 4) / kcal >= 0.5) return "carbo";
+  return null;
+}
+// Pode entrar no pré-treino? Carbo rápido/moderado e pouca fibra; proteína/laticínio com pouca gordura;
+// leguminosa e verdura ficam de fora (fibra).
+function papelServePre(food, papel, preTreino) {
+  if (!preTreino) return true;
+  const v = food.values || {}, kcal = Math.max(1, v.calories || 0);
+  if (papel === "leguminosa" || papel === "verdura") return false;
+  if (papel === "carbo" || papel === "fruta") return absorcaoCarbo(food.label) !== "lenta" && (v.fiber || 0) * 100 / kcal <= 2.5;
+  return ((v.fat || 0) * 9) / kcal <= 0.35;
+}
+function hashTexto(t) { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h; }
+// Funções presentes na opção 1 (na ordem padrão); sem opção 1, um formato padrão pro tipo de refeição.
+function estruturaDaRefeicao(itens, tipo, preTreino, ctx) {
+  const biblioteca = foodLibrary.concat(state.produtosCustomizados || []);
+  const ordem = ["proteina", "leguminosa", "carbo", "verdura", "fruta", "laticinio", "queijo"];
+  const presentes = new Set(itens.map((f) => papelAlimento(biblioteca.find((b) => b.label === f.label) || f)).filter(Boolean));
+  if ((ctx && ctx.fase === "pos") || SUGESTAO_PRINCIPAIS.includes(tipo)) { presentes.add("proteina"); presentes.add("carbo"); }
+  if (preTreino) { presentes.delete("leguminosa"); presentes.delete("verdura"); if (!presentes.size) { presentes.add("carbo"); presentes.add("proteina"); } }
+  if (!presentes.size) (SUGESTAO_PRINCIPAIS.includes(tipo) ? ["proteina", "carbo", "leguminosa"] : ["fruta", "laticinio"]).forEach((p2) => presentes.add(p2));
+  return ordem.filter((p2) => presentes.has(p2));
+}
+// Porção de partida de cada função (as quantidades finais são ajustadas à meta pela mesma conta das demais).
+const PORCAO_PAPEL_G = { proteina: 120, leguminosa: 100, carbo: 120, verdura: 60, fruta: 100, laticinio: 150, queijo: 30 };
+function porcaoInicial(food, papel) {
+  if (food.grams) return (PORCAO_PAPEL_G[papel] || 100) / food.grams;
+  if (food.count) return (/\bovo\b/.test(normalizeText(food.label)) ? 2 : 1) / (food.count || 1);
+  return 1;
+}
+// Monta UMA variação: pra cada função, um alimento que você já registrou (mais comum nesse tipo de refeição
+// primeiro, com rodízio pelo dia), fora dos "usados" (opção 1 e variações anteriores), dos comidos nos
+// últimos 3 dias (se der) e dos bloqueados. Sem opção registrada pra função, usa o cardápio geral.
+function montarVariacao(estrutura, tipo, usados, recentes, bloqueados, preTreino, seed) {
+  const biblioteca = foodLibrary.concat(state.produtosCustomizados || []);
+  const porLabel = {};
+  biblioteca.forEach((f) => { porLabel[f.label] = f; });
+  const freqTipo = {}, freqCat = {}, freqGeral = {};
+  const principal = (n) => SUGESTAO_PRINCIPAIS.includes(n);
+  state.meals.forEach((m) => (m.alimentos || []).forEach((a) => {
+    if (!porLabel[a.label]) return;
+    freqGeral[a.label] = (freqGeral[a.label] || 0) + 1;
+    if (m.name === tipo) freqTipo[a.label] = (freqTipo[a.label] || 0) + 1;
+    if (principal(m.name) === principal(tipo)) freqCat[a.label] = (freqCat[a.label] || 0) + 1;
+  }));
+  const pontos = (l) => (freqTipo[l] || 0) * 3 + (freqCat[l] || 0) * 2 + (freqGeral[l] || 0) * 0.25;
+  const alimentos = [];
+  let doCardapio = false;
+  const escolhidosAqui = new Set();
+  for (const papel of estrutura) {
+    const rende = (f) => papel !== "proteina" || (f.values.protein || 0) * porcaoInicial(f, papel) >= 10;
+    const ok = (f, semRecentes) => papelAlimento(f) === papel && papelServePre(f, papel, preTreino) && rende(f) && !usados.has(f.label) && !bloqueados.has(f.label) && !escolhidosAqui.has(f.label) && (!semRecentes || !recentes.has(f.label));
+    const meus = Object.keys(freqGeral).map((l) => porLabel[l]).sort((a, b) => pontos(b.label) - pontos(a.label));
+    // Primeiro o que já apareceu nesse tipo de refeição (ou na mesma categoria: almoço/jantar x lanches/café/ceia).
+    let pool = meus.filter((f) => ok(f, true) && (freqTipo[f.label] || 0) > 0);
+    if (!pool.length) pool = meus.filter((f) => ok(f, true) && (freqCat[f.label] || 0) > 0);
+    if (!pool.length) pool = meus.filter((f) => ok(f, true));
+    if (!pool.length) pool = meus.filter((f) => ok(f, false));
+    let doCard = false;
+    if (!pool.length && (papel === "proteina" || papel === "carbo")) { pool = foodLibrary.filter((f) => ok(f, true)); doCard = pool.length > 0; }
+    if (!pool.length) continue;
+    const f = pool[seed % Math.min(pool.length, 4)];
+    if (doCard) doCardapio = true;
+    escolhidosAqui.add(f.label);
+    const mult = porcaoInicial(f, papel);
+    const values = {};
+    Object.keys(f.values).forEach((k) => { values[k] = (f.values[k] || 0) * mult; });
+    alimentos.push({ label: f.label, values: values });
+  }
+  if (!alimentos.length) return null;
+  return { origem: "Para variar", alimentos: alimentos, tipicidade: 0, doCardapio: doCardapio };
+}
 function sugestoesDeRefeicao(tipo) {
   const perfil = perfilRefeicoes();
   const sit = situacaoRefeicoesHoje(tipo, perfil);
@@ -11011,11 +11100,18 @@ function sugestoesDeRefeicao(tipo) {
   // Itens raros naquele tipo de refeição (ex.: um brigadeiro que apareceu uma vez num almoço) saem da
   // sugestão, mantendo sempre a fonte principal de proteína e de carboidrato daquela refeição; e a
   // "tipicidade" (quanto os alimentos se repetem nesse tipo de refeição) pesa na escolha.
-  const historico = state.meals.filter((m) => m.date < hoje && m.date >= somarDias(hoje, -120) && (m.alimentos || []).length && m.name === tipo)
+  // v2.62: TODO o histórico (pedido do usuário), com peso 1 nos últimos 60 dias e 0,5 antes disso.
+  const historico = state.meals.filter((m) => m.date < hoje && (m.alimentos || []).length && m.name === tipo)
     .sort((a, b) => b.date.localeCompare(a.date));
+  const pesoRec = (m) => (m.date >= somarDias(hoje, -60) ? 1 : 0.5);
+  const somaPesos = historico.reduce((acc, m) => acc + pesoRec(m), 0) || 1;
   const freq = {};
-  historico.forEach((m) => new Set(m.alimentos.map((a) => a.label)).forEach((l) => { freq[l] = (freq[l] || 0) + 1 / historico.length; }));
+  historico.forEach((m) => new Set(m.alimentos.map((a) => a.label)).forEach((l) => { freq[l] = (freq[l] || 0) + pesoRec(m) / somaPesos; }));
   const minFreq = historico.length >= 5 ? 0.15 : 1.5 / Math.max(1, historico.length);
+  // Tamanho típico (mediana de itens) dessa refeição: uma "refeição" de 1–2 itens não pode virar o costume só
+  // porque esses itens são frequentes (ver tipicidade abaixo).
+  const tamanhos = historico.map((m) => m.alimentos.length).sort((a, b) => a - b);
+  const medianaItens = tamanhos.length ? tamanhos[Math.floor(tamanhos.length / 2)] : 1;
   const vistos = new Set();
   const cands = [];
   historico.forEach((m) => {
@@ -11027,7 +11123,7 @@ function sugestoesDeRefeicao(tipo) {
     const assinatura = alimentos.map((a) => a.label).sort().join("|");
     if (!alimentos.length || vistos.has(assinatura)) return;
     vistos.add(assinatura);
-    const tipicidade = alimentos.reduce((a, x) => a + (freq[x.label] || 0), 0) / alimentos.length;
+    const tipicidade = (alimentos.reduce((a, x) => a + (freq[x.label] || 0), 0) / alimentos.length) * Math.min(1, alimentos.length / Math.max(1, Math.min(4, medianaItens)));
     cands.push({ origem: (m.name === "Ceia" ? "Sua " : "Seu ") + m.name.toLowerCase() + " de " + rotuloDiaPlano(m.date).toLowerCase() + (m.name === "Ceia" ? ", ajustada" : ", ajustado"), alimentos: alimentos, tipicidade: tipicidade });
   });
   // Pré-treino: entram também combinações leves próprias pro pré (e as do histórico pesadas demais saem,
@@ -11036,7 +11132,7 @@ function sugestoesDeRefeicao(tipo) {
   // Combinações padrão só quando o histórico desse tipo de refeição não dá 3 opções.
   if (!preTreino && cands.length < 3) SUGESTAO_GENERICAS[SUGESTAO_PRINCIPAIS.includes(tipo) ? "principal" : "leve"].forEach((itens) => cands.push({ origem: "Combinação do app", texto: itens.join(", "), tipicidade: 0 }));
   const opcoes = [];
-  cands.slice(0, 40).forEach((c) => {
+  const avaliar = (c) => {
     let desc;
     if (c.alimentos) {
       const base = totalDe(c.alimentos);
@@ -11065,13 +11161,42 @@ function sugestoesDeRefeicao(tipo) {
     if (preTreino && ((t.fat || 0) > PRE_TREINO_LIMITES[preTreino.fase].gordura || (t.fiber || 0) > PRE_TREINO_LIMITES[preTreino.fase].fibra)) return; // pesado demais pro pré
     score -= 0.4 * (c.tipicidade || 0); // mais parecida com o que você costuma comer nesse tipo de refeição
     if (itens.length > 4) score += 0.1 * (itens.length - 4);
-    opcoes.push({ origem: c.origem, desc: desc, itens: itens, total: t, score: score, cobre: cobre, errK: errK, errP: errP });
-  });
+    return { origem: c.origem, desc: desc, itens: itens, total: t, score: score, cobre: cobre, errK: errK, errP: errP, doCardapio: !!c.doCardapio, tipicidade: c.tipicidade || 0 };
+  };
+  cands.slice(0, 40).forEach((c) => { const o = avaliar(c); if (o) opcoes.push(o); });
   opcoes.sort((a, b) => a.score - b.score);
+  // v2.62 (pedido do usuário): opção 1 = o seu costume; opções 2 e 3 = "para variar", montadas trocando cada
+  // alimento por outro da mesma função (proteína, carbo, leguminosa...) que você já registrou -- sem repetir os
+  // alimentos da opção 1 nem um ao outro, e evitando o que você comeu nos últimos 3 dias (ver montarVariacao()).
   const escolhidas = [];
+  const doHistorico = opcoes.filter((o) => o.tipicidade > 0 && o.errK <= 0.6 && o.errP <= 0.8).sort((a, b) => b.tipicidade - a.tipicidade || a.score - b.score);
+  if (doHistorico.length) escolhidas.push(doHistorico[0]);
+  else if (opcoes.length) escolhidas.push(opcoes[0]);
+  const base1 = escolhidas[0] ? escolhidas[0].itens : [];
+  const estrutura = estruturaDaRefeicao(base1, tipo, preTreino, ctx);
+  const usados = new Set(base1.map((f) => f.label));
+  const recentes = new Set(state.meals.filter((m) => m.date >= somarDias(hoje, -3)).flatMap((m) => (m.alimentos || []).map((a) => a.label)));
+  const seed = hashTexto(hoje + tipo);
+  for (let v = 0; v < 4 && escolhidas.length < 3; v++) {
+    let tentativa = null;
+    const bloqueados = new Set();
+    for (let k = 0; k < 4 && !tentativa; k++) {
+      const c = montarVariacao(estrutura, tipo, usados, recentes, bloqueados, preTreino, seed + v * 7 + k);
+      if (!c) break;
+      const o = avaliar(c);
+      if (o && !escolhidas.some((e) => e.desc === o.desc)) tentativa = o;
+      else c.alimentos.forEach((a) => bloqueados.add(a.label)); // pesado demais pro pré etc.: tenta com outros alimentos
+    }
+    if (!tentativa) break;
+    tentativa.variacao = true;
+    tentativa.itens.forEach((f) => usados.add(f.label));
+    escolhidas.push(tentativa);
+  }
+  // Sem como montar variações (ex.: quase nada registrado): completa com as melhores do histórico, sem repetir.
   opcoes.forEach((o) => { if (escolhidas.length < 3 && !escolhidas.some((e) => e.desc === o.desc)) escolhidas.push(o); });
   escolhidas.forEach((o, i) => {
-    o.porque = i === 0 ? (o.errP <= o.errK ? "fecha melhor a proteína" : "mais perto da meta de kcal") : o.cobre.length ? "mais " + o.cobre[0] : o.total.fat < alvo.fat * 0.8 ? "mais leve na gordura" : "outra opção";
+    if (i === 0 && !o.variacao) { o.porque = "seu costume"; return; }
+    o.porque = o.variacao ? (o.doCardapio ? "inclui item do cardápio" : o.cobre.length ? "mais " + o.cobre[0] : "outros alimentos seus") : o.cobre.length ? "mais " + o.cobre[0] : o.total.fat < alvo.fat * 0.8 ? "mais leve na gordura" : "outra opção";
   });
   return { tipo: tipo, perfil: perfil, sit: sit, rest: rest, alvo: alvo, outros: outros, outrosTipos: outrosTipos, outrosInfo: outrosInfo, chips: chips, opcoes: escolhidas, lacunas: lacunas };
 }
