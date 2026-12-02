@@ -587,6 +587,9 @@ body:has(.modal-overlay) .hamburger-btn{ display:none; }
 .exposicao-solar-detalhe{ margin:8px 0 0; font-size:12.5px; color:#a9c6b7; }
 .btn-accent{ margin-top:16px; display:flex; width:100%; align-items:center; justify-content:center; gap:8px; border-radius:12px; background:#d3e9b9; padding:12px 16px; font-size:14px; font-weight:700; color:#1c4d3e; transition:background .15s; }
 .btn-accent:hover{ background:#e0f2ca; }
+/* v2.63: círculo girando no lugar do botão de salvar refeição */
+.meal-salvando{ margin-top:16px; display:flex; justify-content:center; align-items:center; min-height:44px; }
+.meal-salvando-spin{ width:26px; height:26px; border-radius:50%; border:3px solid rgba(211,233,185,.3); border-top-color:#d3e9b9; animation:spin .8s linear infinite; }
 
 .history-card{ border-radius:26px; border:1px solid #e5e9e1; background:#fff; padding:20px; box-shadow:0 10px 28px rgba(43,73,53,0.045); }
 @media (min-width: 640px){ .history-card{ padding:28px; } }
@@ -1047,6 +1050,18 @@ body:has(.modal-overlay) .hamburger-btn{ display:none; }
 .nutrient-info-fonte .icon{ margin-top:1px; width:13px; height:13px; color:#b7c2ba; flex-shrink:0; }
 .meal-detalhe-close{ display:flex; height:32px; width:32px; flex-shrink:0; align-items:center; justify-content:center; border-radius:999px; color:#9aa9a1; }
 .meal-detalhe-close:hover{ background:#f5f7f2; }
+/* v2.63: lixeira ao lado do X no modal de detalhe da refeição (pedido do usuário) */
+.meal-repetida-aviso{ margin-top:-2px; border-radius:12px; border:1px solid rgba(255,206,120,.45); background:rgba(255,206,120,.12); padding:10px 12px; font-size:13px; line-height:1.45; color:#ffeccb; }
+.meal-repetida-aviso p{ margin:0; }
+.meal-repetida-aviso .icon{ width:14px; height:14px; }
+.meal-repetida-aviso p .icon{ display:inline-block; vertical-align:-2px; margin-right:2px; }
+.meal-repetida-acoes{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.meal-repetida-editar{ display:inline-flex; align-items:center; gap:6px; border:none; border-radius:999px; background:#ffd98f; color:#3d3214; padding:6px 12px; font-size:12px; font-weight:700; }
+.meal-repetida-ignorar{ border:1px solid rgba(255,236,203,.4); border-radius:999px; background:none; color:#ffeccb; padding:6px 12px; font-size:12px; font-weight:600; }
+.meal-detalhe-head-acoes{ display:flex; align-items:center; gap:2px; flex-shrink:0; }
+.meal-detalhe-excluir{ color:#c0675a; }
+.meal-detalhe-excluir:hover{ background:#fbecea; }
+.meal-detalhe-excluir .icon{ width:16px; height:16px; }
 .meal-detalhe-total{ margin-top:14px; border-radius:16px; background:#f5f7f2; padding:14px 16px; }
 .meal-detalhe-total-row{ display:flex; justify-content:space-between; font-size:14px; font-weight:600; color:#31564a; }
 .meal-detalhe-total-macros{ margin-top:4px; font-size:12px; color:#789087; }
@@ -2706,7 +2721,31 @@ function indiceTipoRefeicao(nome) {
 // de registro (a lista de entrada j\u00e1 vem nessa ordem, por constru\u00e7\u00e3o) -- faz mais sentido cronol\u00f3gico
 // do que reordenar por hor\u00e1rio digitado manualmente.
 function ordenarPorTipoDeRefeicao(meals) {
-  return meals.slice().sort((a, b) => indiceTipoRefeicao(a.name) - indiceTipoRefeicao(b.name));
+  // v2.63 (pedido do usu\u00e1rio): s\u00f3 as 6 refei\u00e7\u00f5es "fixas" (caf\u00e9 da manh\u00e3 ... ceia) seguem a ordem do
+  // seletor. Suplementa\u00e7\u00e3o, Exposi\u00e7\u00e3o Solar (registros antigos) e refei\u00e7\u00f5es com nome pr\u00f3prio ("Outro")
+  // entram pelo HOR\u00c1RIO: logo depois da \u00faltima refei\u00e7\u00e3o fixa registrada at\u00e9 aquele hor\u00e1rio (ex.: um
+  // suplemento \u00e0s 17h, depois do lanche da tarde e antes da janta, aparece antes da janta). Hor\u00e1rios de
+  // 00:00 a 03:59 contam como fim da noite (madrugada do mesmo dia), n\u00e3o como come\u00e7o.
+  const fixos = meals.filter((m) => REFEICOES_FIXAS.includes(m.name)).sort((a, b) => indiceTipoRefeicao(a.name) - indiceTipoRefeicao(b.name));
+  const flexiveis = meals.filter((m) => !REFEICOES_FIXAS.includes(m.name)).sort((a, b) => minutosDaRefeicao(a) - minutosDaRefeicao(b));
+  const depoisDe = new Map(); // \u00edndice da refei\u00e7\u00e3o fixa (-1 = antes de todas) -> refei\u00e7\u00f5es flex\u00edveis encaixadas ali
+  flexiveis.forEach((f) => {
+    const t = minutosDaRefeicao(f);
+    let k = t === Infinity ? fixos.length - 1 : -1;
+    if (t !== Infinity) fixos.forEach((x, i) => { if (minutosDaRefeicao(x) <= t) k = i; });
+    if (!depoisDe.has(k)) depoisDe.set(k, []);
+    depoisDe.get(k).push(f);
+  });
+  const resultado = (depoisDe.get(-1) || []).slice();
+  fixos.forEach((x, i) => { resultado.push(x); (depoisDe.get(i) || []).forEach((f) => resultado.push(f)); });
+  return resultado;
+}
+const REFEICOES_FIXAS = ["Caf\u00e9 da manh\u00e3", "Lanche da manh\u00e3", "Almo\u00e7o", "Lanche da tarde", "Jantar", "Ceia"];
+function minutosDaRefeicao(m) {
+  const r = /^(\d{1,2}):(\d{2})/.exec(String((m && m.time) || ""));
+  if (!r) return Infinity;
+  const min = Number(r[1]) * 60 + Number(r[2]);
+  return min < 4 * 60 ? min + 24 * 60 : min;
 }
 
 /* ===================== exposi\u00e7\u00e3o solar (vitamina D) ===================== */
@@ -5645,6 +5684,29 @@ function acaoCadastrarProdutoManual() {
   const novoProduto = { terms: [normalizeText(nome)], label: nome, baseAmount: formatNumber(porcao, 0) + " g", values, grams: porcao };
   if (salvarProdutoCustomizado(novoProduto, nome)) render();
 }
+// v2.63 (pedido do usuário): ao escolher um tipo de refeição fixa que já tem registro na data do
+// formulário, avisa e oferece editar o registro existente em vez de criar outro (ex.: almoço de 22/11
+// registrado duas vezes). "Registrar outro mesmo assim" esconde o aviso pra aquela data+tipo.
+function avisoRefeicaoRepetidaTemplate() {
+  if (!REFEICOES_FIXAS.includes(state.mealTipo) || state.mealEditandoId != null) return "";
+  const data = state.mealData || today();
+  const chave = data + "|" + state.mealTipo;
+  if (state.mealRepetidaIgnorada === chave) return "";
+  const existentes = state.meals.filter((m) => m.date === data && m.name === state.mealTipo);
+  if (!existentes.length) return "";
+  const ult = existentes[existentes.length - 1];
+  const quando = data === today() ? "hoje" : "em " + dataCurta(data);
+  const reg = "registrad" + (MEAL_TIPO_ARTIGO[state.mealTipo] === "a" ? "a" : "o");
+  return '<div class="meal-repetida-aviso">' +
+    '<p>' + icon("info") + " Já há " + esc(refeicaoComArtigoTexto(state.mealTipo).replace(/^(o|a) /, "")) + " " + reg + " " + quando +
+      (ult.time ? " às " + esc(ult.time) : "") + " (" + formatNumber(ult.calories) + " kcal)" + (existentes.length > 1 ? " — " + existentes.length + " registros" : "") +
+      ". Se quer corrigir, edite o registro em vez de criar outro.</p>" +
+    '<div class="meal-repetida-acoes">' +
+      '<button type="button" class="meal-repetida-editar" onclick="acaoEditarRefeicao(' + ult.id + ')">' + icon("edit") + " Editar " + esc(state.mealTipo.toLowerCase()) + " " + reg + "</button>" +
+      '<button type="button" class="meal-repetida-ignorar" onclick="acaoIgnorarRefeicaoRepetida(\'' + esc(chave) + '\')">Registrar outro mesmo assim</button>' +
+    "</div></div>";
+}
+function acaoIgnorarRefeicaoRepetida(chave) { state.mealRepetidaIgnorada = chave; render(); }
 function acaoSelecionarTipoRefeicao(tipo) {
   // Trocar de/para "Exposição Solar" invalida o que já estava calculado -- o preview de "Exposição
   // Solar" (um item só, com só vitamina D) não faz sentido misturado com o preview de alimentos (vários
@@ -5746,6 +5808,8 @@ function acaoSalvarRefeicao() {
   if (!state.mealTipo) { toastError("Selecione a refeição."); return; }
   if (!mealName) { toastError("Informe o nome da refeição."); return; }
   if (!state.preview.length) { toastError("Analise a descrição antes de salvar a refeição."); return; }
+  // v2.63: proteção contra clique duplo -- um segundo toque em menos de 3s é ignorado.
+  if (state.salvandoRefeicao || Date.now() < (state.salvarRefeicaoTravadoAte || 0)) return;
   // Data da refeição -- normalmente "hoje", mas pode ser um dia passado pra registrar algo esquecido
   // (ver campo #meal-data em nutricaoTabTemplate()/state.mealData). Mesmo padrão já usado pro treino
   // (#treino-data).
@@ -5768,6 +5832,12 @@ function acaoSalvarRefeicao() {
   // editar o que foi comido não deveria mudar "quando" foi comido, só o conteúdo do registro.
   const editandoId = state.mealEditandoId;
   const antiga = editandoId != null ? state.meals.find((meal) => meal.id === editandoId) : null;
+  // v2.63: mesma refeição (data, tipo e descrição iguais) salva há menos de 2 minutos = registro repetido.
+  if (!antiga && state.meals.some((meal) => meal.date === dataRefeicao && meal.name === mealName && (meal.description || "") === (description || "") && Date.now() - Number(meal.id) < 2 * 60 * 1000)) {
+    toastError("Essa refeição já foi registrada.");
+    return;
+  }
+  state.salvarRefeicaoTravadoAte = Date.now() + 3000;
   const novaRefeicao = Object.assign({}, total, {
     id: Date.now(), date: dataRefeicao, name: mealName, description: description,
     detected: state.preview.map((f) => f.label),
@@ -5779,29 +5849,38 @@ function acaoSalvarRefeicao() {
   });
   state.meals = state.meals.filter((meal) => meal.id !== editandoId).concat([novaRefeicao]);
   persistMeals();
-  state.preview = [];
-  state.mealTipo = ""; state.mealNomeCustom = ""; state.mealDescription = ""; state.mealData = ""; state.mealHora = ""; state.mealEditandoId = null; state.mealPosResposta = ""; state.rtAnterior = null; state.rtAtual = null;
-  acaoFecharSugestoesAlimento();
-  state.exposicaoInicio = ""; state.exposicaoFim = ""; state.exposicaoCeu = "";
-  state.exposicaoLocalizacaoStatus = "idle"; state.exposicaoUVHorario = null; state.exposicaoLocalizacaoTexto = null;
-  if (descInput) descInput.value = "";
-  if (dataEl) dataEl.value = "";
-  if (antiga) {
-    toastSuccess("Refeição atualizada.");
-    if (state.account) {
-      enviarComFila("removerRefeicaoGoogle", [state.usuario.email, editandoId]);
-      enviarComFila("salvarRefeicaoGoogle", [state.usuario.email, novaRefeicao]);
-    }
-    sincronizarDiarioKcalDoDia(antiga.date);
-  } else {
-    toastSuccess(dataRefeicao === today() ? "Refeição registrada no histórico." : "Refeição registrada em " + dateLabel(dataRefeicao) + ".");
-    if (state.account) enviarComFila("salvarRefeicaoGoogle", [state.usuario.email, novaRefeicao]);
-    verificarSugHorarioAposRefeicao(novaRefeicao);
-  }
-  // Se esse dia (ou, numa edição, o dia antigo e/ou o novo) já estiver encerrado no Diário de Kcal,
-  // ressincroniza pra refletir o registro atualizado sem precisar clicar manualmente em "Recalcular".
-  sincronizarDiarioKcalDoDia(dataRefeicao);
+  // v2.63 (pedido do usuário): o botão some na hora e vira um círculo girando enquanto a refeição é
+  // enviada pra planilha (no máximo 4s -- sem internet, o envio fica na fila de sempre e a tela segue).
+  // A refeição já fica salva no aparelho ANTES do envio, então nada se perde se o app for fechado aqui.
+  state.salvandoRefeicao = true;
   render();
+  let envio = Promise.resolve();
+  if (state.account) {
+    if (antiga) enviarComFila("removerRefeicaoGoogle", [state.usuario.email, editandoId]);
+    envio = enviarComFila("salvarRefeicaoGoogle", [state.usuario.email, novaRefeicao]);
+  }
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  Promise.all([Promise.race([envio, espera(4000)]), espera(400)]).then(() => {
+    state.salvandoRefeicao = false;
+    state.preview = [];
+    state.mealTipo = ""; state.mealNomeCustom = ""; state.mealDescription = ""; state.mealData = ""; state.mealHora = ""; state.mealEditandoId = null; state.mealPosResposta = ""; state.rtAnterior = null; state.rtAtual = null; state.mealRepetidaIgnorada = null;
+    acaoFecharSugestoesAlimento();
+    state.exposicaoInicio = ""; state.exposicaoFim = ""; state.exposicaoCeu = "";
+    state.exposicaoLocalizacaoStatus = "idle"; state.exposicaoUVHorario = null; state.exposicaoLocalizacaoTexto = null;
+    // Limpa os campos na tela também -- render() relê o formulário (captureFormState()) antes de redesenhar.
+    ["meal-description", "meal-data", "meal-hora", "meal-nome-custom"].forEach((idCampo) => { const el = document.getElementById(idCampo); if (el) el.value = ""; });
+    if (antiga) {
+      toastSuccess("Refeição atualizada.");
+      sincronizarDiarioKcalDoDia(antiga.date);
+    } else {
+      toastSuccess(dataRefeicao === today() ? "Refeição registrada no histórico." : "Refeição registrada em " + dateLabel(dataRefeicao) + ".");
+      verificarSugHorarioAposRefeicao(novaRefeicao);
+    }
+    // Se esse dia (ou, numa edição, o dia antigo e/ou o novo) já estiver encerrado no Diário de Kcal,
+    // ressincroniza pra refletir o registro atualizado sem precisar clicar manualmente em "Recalcular".
+    sincronizarDiarioKcalDoDia(dataRefeicao);
+    render();
+  });
 }
 // Abre o formulário de refeição já preenchido com os dados de uma refeição registrada, pra corrigir o
 // que foi identificado (ex.: descreveu errado, esqueceu um item, quantidade errada) sem precisar excluir
@@ -5920,6 +5999,7 @@ function acaoRemoverRefeicao(id) {
   const m = state.meals.find((meal) => meal.id === id);
   if (!confirmarExclusao("Apagar a refeição " + (m ? "\"" + m.name + "\" de " + dataCurta(m.date) : "") + "?")) return;
   state.meals = state.meals.filter((meal) => meal.id !== id);
+  if (state.mealDetalheId === id) { state.mealDetalheId = null; state.mealDetalheEditandoData = false; } // fecha o modal de detalhe (v2.63)
   persistMeals();
   if (state.account) enviarComFila("removerRefeicaoGoogle", [state.usuario.email, id]);
   // Se o dia dessa refeição já tinha sido encerrado no Diário de Kcal, ressincroniza esse registro pra
@@ -6365,7 +6445,7 @@ function submitPerfil() {
 /* ===================== templates ===================== */
 // Versão exibida no menu, na tela de login e em "Sobre o App" (mesmo padrão do Custódia Digital e do app
 // do escritório). Atualizar junto com o CACHE_NAME do sw.js a cada versão publicada.
-const APP_VERSAO = "2.62";
+const APP_VERSAO = "2.63";
 const APP_VERSAO_DATA = "21/11/2026";
 const DEV = { nome: "EFS Technology", lema: "Soluções digitais sob medida", tel: "83 9 99944-7957", wa: "5583999447957", email: "efstechnology.app@gmail.com" };
 function authVersaoTemplate() {
@@ -6568,7 +6648,7 @@ function editarPerfilTemplate() {
           '<option value="">Selecione...</option>' +
           TIPOS_PELE.map((t) => '<option value="' + t.valor + '"' + (u.tipoPele === t.valor ? " selected" : "") + ">" + esc(t.label) + "</option>").join("") +
         "</select>" +
-        '<p class="imc-empty" style="margin-top:6px">Usamos essa informação pra estimar sua produção de vitamina D quando você registra uma Exposição Solar em Nutrição.</p></div>' +
+        '<p class="imc-empty" style="margin-top:6px">Usamos essa informação pra estimar sua produção de vitamina D quando você registra um treino ao ar livre durante o dia.</p></div>' +
         (state.showNovaSenha ?
           '<div><label class="field-label">Nova senha</label><input id="perfil-nova-senha" type="password" class="field-input" placeholder="Pelo menos 6 caracteres" autofocus/></div>'
           :
@@ -9026,7 +9106,9 @@ function mealPreviewTemplate() {
     '<div class="meal-preview-total"><div class="meal-preview-total-row"><span class="label">Total da refeição</span><span class="value">' + formatNumber(total.calories) + " kcal</span></div>" +
     '<div class="meal-preview-macros">P ' + formatNumber(total.protein, 1) + " · C " + formatNumber(total.carbs, 1) + " · G " + formatNumber(total.fat, 1) + " · F " + formatNumber(total.fiber, 1) + "</div></div>" +
     refeicaoTreinoTemplate(total) +
-    '<button class="btn-accent" onclick="acaoSalvarRefeicao()">' + icon("check") + (state.mealEditandoId != null ? " Salvar alterações" : " Salvar no histórico") + "</button>" +
+    (state.salvandoRefeicao
+      ? '<div class="meal-salvando" role="status" aria-label="Salvando"><span class="meal-salvando-spin"></span></div>'
+      : '<button class="btn-accent" onclick="acaoSalvarRefeicao()">' + icon("check") + (state.mealEditandoId != null ? " Salvar alterações" : " Salvar no histórico") + "</button>") +
     "</div>";
 }
 
@@ -9084,7 +9166,9 @@ function exposicaoSolarPreviewTemplate() {
     '<div class="meal-preview"><div class="meal-preview-head"><span>Vitamina D estimada</span>' + icon("check") + "</div>" +
     '<div class="exposicao-solar-resultado"><span class="exposicao-solar-valor">' + formatNumber(item.values.vitD, 1) + '</span> <span class="exposicao-solar-unidade">mcg / ' + formatNumber(item.values.vitD * VITAMINA_D_MCG_PARA_UI, 0) + ' UI de vitamina D</span></div>' +
     '<p class="exposicao-solar-detalhe">' + esc(item.amount) + "</p>" +
-    '<button class="btn-accent" onclick="acaoSalvarRefeicao()">' + icon("check") + (state.mealEditandoId != null ? " Salvar alterações" : " Salvar no histórico") + "</button>" +
+    (state.salvandoRefeicao
+      ? '<div class="meal-salvando" role="status" aria-label="Salvando"><span class="meal-salvando-spin"></span></div>'
+      : '<button class="btn-accent" onclick="acaoSalvarRefeicao()">' + icon("check") + (state.mealEditandoId != null ? " Salvar alterações" : " Salvar no histórico") + "</button>") +
     "</div>";
 }
 
@@ -12300,7 +12384,11 @@ function mealDetalheModalTemplate() {
     '<div class="modal-overlay" onclick="if(event.target===this){acaoFecharDetalheRefeicao();}">' +
     '<div class="modal-card modal-card-wide">' +
       '<div class="meal-detalhe-head"><div><h2>' + esc(m.name) + '</h2><p class="sub">' + icon("clock") + " " + esc(m.time) + " · " + dateLabel(m.date) + "</p></div>" +
-      '<button class="meal-detalhe-close" aria-label="Fechar" onclick="acaoFecharDetalheRefeicao()">' + icon("x") + "</button></div>" +
+      // v2.63 (pedido do usuário): lixeira ao lado do X -- pede confirmação antes (acaoRemoverRefeicao()).
+      '<div class="meal-detalhe-head-acoes">' +
+        '<button class="meal-detalhe-close meal-detalhe-excluir" aria-label="Excluir refeição" title="Excluir refeição" onclick="acaoRemoverRefeicao(' + m.id + ')">' + icon("trash") + "</button>" +
+        '<button class="meal-detalhe-close" aria-label="Fechar" onclick="acaoFecharDetalheRefeicao()">' + icon("x") + "</button>" +
+      "</div></div>" +
       // Editar o conteúdo da refeição (ver acaoEditarRefeicao()) -- útil tanto pra hoje quanto pra um dia
       // do histórico, já que os dois abrem esse mesmo modal. Fica ao lado de "Corrigir data" (abaixo),
       // que resolve só a data; este resolve o resto (nome, alimentos/quantidades).
@@ -16349,7 +16437,7 @@ function relatorioDiarioCorpoHtml(rel, impressao) {
     const fontes = baixos.map((mm) => {
       const f = relFontesDoQueCome(mm.key, rel.de, rel.fim);
       const nome = "<b>" + esc(relNomeMicroMinusculo(mm.key)) + "</b>";
-      if (f.tipo === "sol") return nome + " → sol (registre em Exposição Solar) ou suplemento";
+      if (f.tipo === "sol") return nome + " → sol (treino ao ar livre de dia) ou suplemento";
       return nome + " → " + f.lista.map(esc).join(", ") + (f.tipo === "sugere" ? " (boas fontes)" : " (você já come)");
     });
     const sodio = rel.micros.find((mm) => mm.ehSodio);
@@ -16611,11 +16699,14 @@ function nutricaoTabTemplate() {
         '<div class="meal-form">' +
           '<select id="meal-tipo-select" class="meal-select" onchange="acaoSelecionarTipoRefeicao(this.value)">' +
             '<option value="">Selecione a refeição...</option>' +
-            MEAL_TIPOS.map((t) => '<option value="' + esc(t) + '"' + (state.mealTipo === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
+            // v2.63: "Exposição Solar" saiu do seletor (já existe pelo treino ao ar livre e dá pra informar
+            // vitamina D em Suplementação) -- só aparece se for a edição de um registro antigo desse tipo.
+            MEAL_TIPOS.filter((t) => t !== "Exposição Solar" || state.mealTipo === t).map((t) => '<option value="' + esc(t) + '"' + (state.mealTipo === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
           "</select>" +
+          avisoRefeicaoRepetidaTemplate() +
           sugestaoBotaoTemplate() +
           (state.mealTipo === "Outro" ? '<input id="meal-nome-custom" class="meal-input" placeholder="Nome da refeição" value="' + esc(state.mealNomeCustom) + '"/>' : "") +
-          '<div><label class="meal-form-label">Data</label><input id="meal-data" type="date" class="meal-input" max="' + esc(today()) + '" value="' + esc(state.mealData || today()) + '"/></div>' +
+          '<div><label class="meal-form-label">Data</label><input id="meal-data" type="date" class="meal-input" max="' + esc(today()) + '" value="' + esc(state.mealData || today()) + '" onchange="render()"/></div>' +
           '<div><label class="meal-form-label">Horário' + (editandoRefeicao ? "" : " (opcional)") + '</label><input id="meal-hora" type="time" class="meal-input" value="' + esc(state.mealHora) + '"/></div>' +
           (state.mealTipo === "Exposição Solar"
             ? exposicaoSolarCamposTemplate()
