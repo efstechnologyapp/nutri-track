@@ -4826,6 +4826,14 @@ const enviosEmAndamento = [];
 // (que lê, apaga e reescreve a aba inteira) podiam rodar ao mesmo tempo e um pisar no outro,
 // apagando campos que já tinham sido salvos certinho.
 function enviarComFila(tipo, args) {
+  // v2.64: ao apagar um registro, descarta qualquer "salvar" desse mesmo registro que ainda estivesse na
+  // fila de reenvio -- senão a fila o mandava de novo pra planilha e ele "voltava" depois de excluído.
+  if (/^remover/.test(tipo) && args && args[1] != null && typeof args[1] !== "object") {
+    const idApagado = Number(args[1]);
+    const fila = lerFila();
+    const filtrada = fila.filter((f) => !(/^salvar/.test(f.tipo) && f.args && f.args[1] && Number(f.args[1].id) === idApagado));
+    if (filtrada.length !== fila.length) gravarFila(filtrada);
+  }
   const item = { tipo, args };
   enviosEmAndamento.push(item);
   return Promise.resolve(authApi[tipo].apply(authApi, args)).then((resposta) => {
@@ -5079,36 +5087,38 @@ function idsJaConfirmadosOuACaminho(listaRemota, tipoCriacao) {
 // Se já esteve e sumiu, foi apagado em outro lugar: some daqui também (a lista do servidor substitui a
 // local logo depois, em sincronizarDoServidorInterno()).
 const CHAVE_IDS_SERVIDOR = "nutri-track-ids-servidor";
-function publicarSoNovos(tipo, listaRemota, listaLocal, acaoSalvar) {
+function publicarSoNovos(tipo, listaRemota, listaLocal, acaoSalvar, subirTudo) {
   if (!listaRemota) return;
   const mapa = readStorage(CHAVE_IDS_SERVIDOR, {});
+  // v2.64: na PRIMEIRA vez de um tipo neste aparelho (ainda sem lista do que já passou pelo servidor),
+  // só sobe o que foi criado nos últimos 2 dias -- registro local mais antigo que não está na planilha é
+  // um registro apagado/editado em outro aparelho, não algo novo (era assim que o almoço de 22/11 voltava).
+  const primeiraVez = !mapa[tipo] && !subirTudo; // subirTudo: ao conectar o Google pela 1ª vez, sobe tudo o que é só deste aparelho
   const vistos = new Set(mapa[tipo] || []);
   const aCaminho = idsJaConfirmadosOuACaminho(listaRemota, acaoSalvar);
-  const novos = (listaLocal || []).filter((p) => !aCaminho.has(p.id) && !vistos.has(p.id));
+  const novos = (listaLocal || []).filter((p) => !aCaminho.has(p.id) && !vistos.has(p.id) && (!primeiraVez || Number(p.id) > Date.now() - 2 * 86400000));
   novos.forEach((p) => enviarComFila(acaoSalvar, [state.usuario.email, p]));
   listaRemota.concat(novos).forEach((p) => vistos.add(p.id));
   mapa[tipo] = Array.from(vistos).slice(-3000);
   writeStorage(CHAVE_IDS_SERVIDOR, mapa);
 }
-function publicarRegistrosLocaisPendentes(remoto) {
-  const idsRefeicoes = idsJaConfirmadosOuACaminho(remoto.meals, "salvarRefeicaoGoogle");
-  const idsMedidas = idsJaConfirmadosOuACaminho(remoto.medidas, "salvarMedidaGoogle");
-  const idsBioimpedancia = idsJaConfirmadosOuACaminho(remoto.bioimpedancia, "salvarBioimpedanciaGoogle");
-  const idsCalorimetria = idsJaConfirmadosOuACaminho(remoto.calorimetria, "salvarCalorimetriaGoogle");
-  const idsTreinos = idsJaConfirmadosOuACaminho(remoto.treinos, "salvarTreinoGoogle");
-  state.meals.filter((m) => !idsRefeicoes.has(m.id)).forEach((m) => enviarComFila("salvarRefeicaoGoogle", [state.usuario.email, m]));
-  state.medidas.filter((m) => !idsMedidas.has(m.id)).forEach((m) => enviarComFila("salvarMedidaGoogle", [state.usuario.email, m]));
-  state.bioimpedancia.filter((b) => !idsBioimpedancia.has(b.id)).forEach((b) => enviarComFila("salvarBioimpedanciaGoogle", [state.usuario.email, b]));
-  state.calorimetria.filter((c) => !idsCalorimetria.has(c.id)).forEach((c) => enviarComFila("salvarCalorimetriaGoogle", [state.usuario.email, c]));
-  state.treinos.filter((t) => !idsTreinos.has(t.id)).forEach((t) => enviarComFila("salvarTreinoGoogle", [state.usuario.email, t]));
+function publicarRegistrosLocaisPendentes(remoto, subirTudo) {
+  // v2.64: refeições, medidas, bioimpedância, calorimetria e treinos passam a usar a mesma regra dos
+  // produtos (publicarSoNovos): só sobe o que NUNCA passou pela planilha. Antes, qualquer registro que
+  // existisse neste aparelho e não estivesse na planilha era reenviado -- então um registro apagado (ou a
+  // versão antiga de um registro editado) em OUTRO aparelho voltava sozinho na próxima sincronização.
+  publicarSoNovos("meals", remoto.meals || [], state.meals, "salvarRefeicaoGoogle", subirTudo);
+  publicarSoNovos("medidas", remoto.medidas || [], state.medidas, "salvarMedidaGoogle", subirTudo);
+  publicarSoNovos("bioimpedancia", remoto.bioimpedancia || [], state.bioimpedancia, "salvarBioimpedanciaGoogle", subirTudo);
+  publicarSoNovos("calorimetria", remoto.calorimetria || [], state.calorimetria, "salvarCalorimetriaGoogle", subirTudo);
+  publicarSoNovos("treinos", remoto.treinos || [], state.treinos, "salvarTreinoGoogle", subirTudo);
   const remotoExercicios = remoto.exerciciosCustomizados || {};
   Object.keys(state.exerciciosCustomizados || {}).forEach((grupoId) => {
     const idsRemotoGrupo = new Set((remotoExercicios[grupoId] || []).map((ex) => ex.id));
     (state.exerciciosCustomizados[grupoId] || []).filter((ex) => !idsRemotoGrupo.has(ex.id))
       .forEach((ex) => enviarComFila("salvarExercicioCustomizadoGoogle", [state.usuario.email, { grupoId: grupoId, id: ex.id, label: ex.label }]));
   });
-  const idsDiarioKcal = idsJaConfirmadosOuACaminho(remoto.diarioKcal, "salvarDiarioKcalGoogle");
-  state.diarioKcal.filter((r) => !idsDiarioKcal.has(r.id)).forEach((r) => enviarComFila("salvarDiarioKcalGoogle", [state.usuario.email, r]));
+  publicarSoNovos("diarioKcal", remoto.diarioKcal || [], state.diarioKcal, "salvarDiarioKcalGoogle", subirTudo);
   // Produtos (compartilhados no grupo) e plano de treinos: só reenvia o que NUNCA passou pelo servidor --
   // ver publicarSoNovos(). Sem isso, um produto apagado/editado em outro aparelho (ou pela outra pessoa do
   // grupo) voltava sozinho, reenviado por este aparelho que ainda tinha a cópia antiga.
@@ -5126,7 +5136,7 @@ async function acaoConectarGoogle() {
     const code = await solicitarCodigoGoogle();
     const resposta = await authApi.conectarGoogle(state.usuario.email, code);
     if (!resposta.ok) { toastError(resposta.erro || "Não foi possível conectar com o Google."); return; }
-    publicarRegistrosLocaisPendentes(resposta);
+    publicarRegistrosLocaisPendentes(resposta, true);
     state.account = { email: resposta.googleEmail || "" };
     writeStorage(CHAVE_GACCOUNT, state.account);
     state.meals = mergeMeals(state.meals, resposta.meals || []); persistMeals();
@@ -6445,7 +6455,7 @@ function submitPerfil() {
 /* ===================== templates ===================== */
 // Versão exibida no menu, na tela de login e em "Sobre o App" (mesmo padrão do Custódia Digital e do app
 // do escritório). Atualizar junto com o CACHE_NAME do sw.js a cada versão publicada.
-const APP_VERSAO = "2.63";
+const APP_VERSAO = "2.64";
 const APP_VERSAO_DATA = "21/11/2026";
 const DEV = { nome: "EFS Technology", lema: "Soluções digitais sob medida", tel: "83 9 99944-7957", wa: "5583999447957", email: "efstechnology.app@gmail.com" };
 function authVersaoTemplate() {
