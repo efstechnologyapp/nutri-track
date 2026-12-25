@@ -2608,6 +2608,7 @@ const foodLibrary = [
   // diz "zero", evitando subestimar um refrigerante açucarado comum descrito como "sprite".
   { terms: ["coca cola zero", "coca zero"], label: "Coca-Cola Zero", baseAmount: "1 lata (350 ml)", values: { calories: 1, protein: 0, carbs: 0.3, fat: 0, fiber: 0, vitA: 0, vitC: 0, vitD: 0, calcio: 3, ferro: 0, magnesio: 0, potassio: 3, zinco: 0, sodio: 15, vitB12: 0, folato: 0, selenio: 0, biotina: 0, omega3: 0 }, ml: 350 },
   { terms: ["sprite zero"], label: "Sprite Zero", baseAmount: "1 lata (350 ml)", values: { calories: 1, protein: 0, carbs: 0.2, fat: 0, fiber: 0, vitA: 0, vitC: 0, vitD: 0, calcio: 0, ferro: 0, magnesio: 0, potassio: 0, zinco: 0, sodio: 20, vitB12: 0, folato: 0, selenio: 0, biotina: 0, omega3: 0 }, ml: 350 },
+  { terms: ["glucerna sr baunilha", "glucerna baunilha", "glucerna sr", "glucerna"], label: "Glucerna SR baunilha", baseAmount: "1 frasco (200 ml)", values: { calories: 184, protein: 10.8, carbs: 15.8, fat: 8, fiber: 7.8, vitA: 200, vitC: 56, vitD: 3.8, calcio: 200, ferro: 2.6, magnesio: 40, potassio: 310, zinco: 2.2, sodio: 178, vitB12: 0.9, folato: 92, selenio: 12, biotina: 10, omega3: 320 }, ml: 200 },
   { terms: ["cerveja"], label: "Cerveja", baseAmount: "1 lata (350 ml)", values: { calories: 150, protein: 1.6, carbs: 12, fat: 0, fiber: 0, vitA: 0, vitC: 0, vitD: 0, calcio: 10, ferro: 0.1, magnesio: 20, potassio: 90, zinco: 0.1, sodio: 15, vitB12: 0, folato: 21, selenio: 2.1, biotina: 0.5, omega3: 0 }, ml: 350 },
   // Heineken (lager 5%): 42 kcal, 3,2 g de carboidrato e 0,4 g de proteína por 100 ml (tabela da marca no
   // FatSecret Brasil). Base na long neck de 330 ml; "600 ml de heineken" ou "2 heineken" também funcionam.
@@ -3256,7 +3257,7 @@ function gramsEstimadosParaItem(food, multiplier) {
 // bebidas registradas em gramas, como o Nutren -- ver BEBIDA_EM_GRAMAS_RX), suplementos (food.dose) e
 // Exposição Solar ficam de fora. Gramas: o valor digitado ("120 g"); unidades/colheres: o peso da porção
 // cadastrada no cardápio ("1 unidade (50 g)"). Itens sem peso conhecido voltam em "semPeso", pra avisar.
-const BEBIDA_EM_GRAMAS_RX = /\b(nutren|ensure|sustagen|shake|suco|bebida|refrigerante|cerveja|agua|cha|cafe)\b/;
+const BEBIDA_EM_GRAMAS_RX = /\b(nutren|glucerna|ensure|sustagen|shake|suco|bebida|refrigerante|cerveja|agua|cha|cafe)\b/;
 function pesoComidaRefeicao(m) {
   if (!m || m.name === "Exposição Solar") return null;
   const biblioteca = foodLibrary.concat(state.produtosCustomizados || []);
@@ -6455,7 +6456,7 @@ function submitPerfil() {
 /* ===================== templates ===================== */
 // Versão exibida no menu, na tela de login e em "Sobre o App" (mesmo padrão do Custódia Digital e do app
 // do escritório). Atualizar junto com o CACHE_NAME do sw.js a cada versão publicada.
-const APP_VERSAO = "2.64";
+const APP_VERSAO = "2.65";
 const APP_VERSAO_DATA = "21/11/2026";
 const DEV = { nome: "EFS Technology", lema: "Soluções digitais sob medida", tel: "83 9 99944-7957", wa: "5583999447957", email: "efstechnology.app@gmail.com" };
 function authVersaoTemplate() {
