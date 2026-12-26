@@ -3974,11 +3974,19 @@ function historyDaysMedidasFiltrado() {
 // simplesmente as medidas com a data de hoje, sempre visível no card (ver medidaListTemplate()), sem
 // precisar abrir o Histórico de registros pra enxergar o que já foi medido hoje.
 function todayMedidas() { const t = today(); return state.medidas.filter((m) => m.date === t); }
-// Duração em minutos entre dois horários "HH:MM" do mesmo dia (não trata treino que passa da meia-noite).
+// Duração em minutos entre dois horários "HH:MM". v2.66 (pedido do usuário): término menor que o início =
+// treino que virou a meia-noite (23:00–01:00 = 2h) e conta no dia em que começou. Se isso der mais de 12h,
+// é erro de digitação (ex.: 10:00–09:00): devolve negativo e o app bloqueia, como antes.
 function duracaoMinutos(inicio, fim) {
   const [hi, mi] = inicio.split(":").map(Number);
   const [hf, mf] = fim.split(":").map(Number);
-  return (hf * 60 + mf) - (hi * 60 + mi);
+  const min = (hf * 60 + mf) - (hi * 60 + mi);
+  return min < 0 && min + 1440 <= 720 ? min + 1440 : min;
+}
+// Término em minutos contados desde 00h do dia em que o treino COMEÇOU: 23:00–01:00 termina em 1500.
+function fimTreinoMin(horaInicio, horaFim) {
+  const ini = hhmmParaMin(horaInicio), fim = hhmmParaMin(horaFim);
+  return ini != null && fim != null && fim < ini ? fim + 1440 : fim;
 }
 function formatarDuracao(min) {
   if (min == null || isNaN(min) || min < 0) return "";
@@ -6456,8 +6464,8 @@ function submitPerfil() {
 /* ===================== templates ===================== */
 // Versão exibida no menu, na tela de login e em "Sobre o App" (mesmo padrão do Custódia Digital e do app
 // do escritório). Atualizar junto com o CACHE_NAME do sw.js a cada versão publicada.
-const APP_VERSAO = "2.65";
-const APP_VERSAO_DATA = "21/11/2026";
+const APP_VERSAO = "2.66";
+const APP_VERSAO_DATA = "25/12/2026";
 const DEV = { nome: "EFS Technology", lema: "Soluções digitais sob medida", tel: "83 9 99944-7957", wa: "5583999447957", email: "efstechnology.app@gmail.com" };
 function authVersaoTemplate() {
   return '<p class="auth-ver">versão ' + APP_VERSAO + " · © " + new Date().getFullYear() + " NutriTrack<br>Desenvolvido por <b>" + DEV.nome + "</b></p>";
@@ -10683,17 +10691,23 @@ function treinoDaRefeicao(data, horaMin, opcoes) {
   if (horaMin == null || isNaN(horaMin)) return null;
   // Treinos em sequência (intervalo de até 30 min, ex.: musculação e logo depois spinning) contam como UMA
   // sessão pro pré/pós: duração e calorias somadas -- senão o pós seria calculado só pelo último treino.
-  const brutos = state.treinos.filter((t) => t.date === data && t.horaInicio && t.horaFim).sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
+  const sessoesDoDia = (dia) => {
+  const brutos = state.treinos.filter((t) => t.date === dia && t.horaInicio && t.horaFim).sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
   const treinos = [];
   brutos.forEach((t) => {
-    const ult = treinos[treinos.length - 1];
-    if (ult && hhmmParaMin(t.horaInicio) - hhmmParaMin(ult.horaFim) <= 30) {
-      treinos[treinos.length - 1] = Object.assign({}, ult, { esporte: ult.esporte + " + " + t.esporte, horaFim: t.horaFim > ult.horaFim ? t.horaFim : ult.horaFim,
+    const ult = treinos[treinos.length - 1], fimMin = fimTreinoMin(t.horaInicio, t.horaFim);
+    if (ult && hhmmParaMin(t.horaInicio) - ult.fimMin <= 30) {
+      treinos[treinos.length - 1] = Object.assign({}, ult, { esporte: ult.esporte + " + " + t.esporte, horaFim: fimMin > ult.fimMin ? t.horaFim : ult.horaFim, fimMin: Math.max(fimMin, ult.fimMin),
         duracaoMin: (ult.duracaoMin || 0) + (t.duracaoMin || 0), caloriasQueimadas: (ult.caloriasQueimadas || 0) + (t.caloriasQueimadas || 0),
         sessoes: ult.sessoes.concat([{ esporte: t.esporte, duracaoMin: t.duracaoMin, caloriasQueimadas: t.caloriasQueimadas }]) });
-    } else treinos.push(Object.assign({}, t, { sessoes: [{ esporte: t.esporte, duracaoMin: t.duracaoMin, caloriasQueimadas: t.caloriasQueimadas }] }));
+    } else treinos.push(Object.assign({}, t, { fimMin: fimMin, sessoes: [{ esporte: t.esporte, duracaoMin: t.duracaoMin, caloriasQueimadas: t.caloriasQueimadas }] }));
   });
-  const pos = treinos.map((t) => ({ t, d: horaMin - hhmmParaMin(t.horaFim) })).filter((x) => x.d >= 0 && x.d <= 180).sort((a, b) => a.d - b.d)[0];
+  return treinos;
+  };
+  const treinos = sessoesDoDia(data);
+  // v2.66: o treino de ontem que terminou depois da meia-noite também pode ter o pós na madrugada de hoje.
+  const viraramODia = sessoesDoDia(somarDias(data, -1)).filter((t) => t.fimMin >= 1440);
+  const pos = treinos.map((t) => ({ t, d: horaMin - t.fimMin })).concat(viraramODia.map((t) => ({ t, d: horaMin + 1440 - t.fimMin }))).filter((x) => x.d >= 0 && x.d <= 180).sort((a, b) => a.d - b.d)[0];
   const planos = state.treinosPlanejados.filter((p) => p.date === data && p.hora && !p.naoRealizado && !planoTreinoRealizado(p));
   const pres = treinos.map((t) => ({ esporte: t.esporte, ini: hhmmParaMin(t.horaInicio) }))
     .concat(planos.map((p) => ({ esporte: p.esporte, ini: hhmmParaMin(p.hora) })))
@@ -10717,7 +10731,9 @@ function etiquetaTreinoRefeicao(m) {
 function refeicaoPosDoTreino(t) {
   if (!t || !t.horaFim) return null;
   const fim = hhmmParaMin(t.horaFim);
-  return state.meals.filter((m) => m.date === t.date && m.time && hhmmParaMin(m.time) >= fim && hhmmParaMin(m.time) - fim <= 180 && m.name !== "Exposição Solar")
+  // v2.66: treino que virou a meia-noite -- o pós está nas refeições do dia seguinte ao do início.
+  const dia = fimTreinoMin(t.horaInicio, t.horaFim) >= 1440 ? somarDias(t.date, 1) : t.date;
+  return state.meals.filter((m) => m.date === dia && m.time && hhmmParaMin(m.time) >= fim && hhmmParaMin(m.time) - fim <= 180 && m.name !== "Exposição Solar")
     .sort((a, b) => a.time.localeCompare(b.time))[0] || null;
 }
 function posFeitoTemplate(t) {
@@ -14134,7 +14150,7 @@ function garminPendentesDoEsporte() {
   if (state.garminAtiv.status !== "ok") return [];
   const usados = new Set(state.treinos.filter((t) => t.garminId).map((t) => String(t.garminId)));
   const jaRegistrado = (a) => state.treinos.some((t) => t.date === a.data && t.esporte === state.treinoEsporte && t.horaInicio && t.horaFim &&
-    hhmmParaMin(t.horaInicio) < hhmmParaMin(a.fim) && hhmmParaMin(a.inicio) < hhmmParaMin(t.horaFim));
+    hhmmParaMin(t.horaInicio) < fimTreinoMin(a.inicio, a.fim) && hhmmParaMin(a.inicio) < fimTreinoMin(t.horaInicio, t.horaFim));
   return state.garminAtiv.lista
     .filter((a) => { const m = garminEsporteDoTipo(a.tipo); return m && m.esporte === state.treinoEsporte && !usados.has(String(a.id)) && !jaRegistrado(a); })
     .sort((a, b) => (b.data + b.inicio).localeCompare(a.data + a.inicio));
@@ -15404,7 +15420,7 @@ function resumoAutonomiaSegmentosTaxa(taxaBase, treinosDoDia) {
     .filter((tr) => tr.duracaoMin > 0 && tr.horaInicio && tr.horaFim)
     .map((tr) => {
       const de = Math.max(0, Math.min(1440, horaParaDecimal(tr.horaInicio) * 60));
-      const ate = Math.max(0, Math.min(1440, horaParaDecimal(tr.horaFim) * 60));
+      const ate = Math.max(0, Math.min(1440, fimTreinoMin(tr.horaInicio, tr.horaFim))); // virou a meia-noite: vai até 24h
       pontos.add(de); pontos.add(ate);
       return { de: Math.min(de, ate), ate: Math.max(de, ate), taxa: (tr.caloriasQueimadas || 0) / tr.duracaoMin };
     });
