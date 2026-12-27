@@ -2933,7 +2933,7 @@ async function buscarLocalizacaoTexto(lat, lon) {
 }
 // Formata "Cidade, UF, Pa\u00eds" a partir de state.exposicaoLocalizacaoTexto -- usado no aviso de
 // localiza\u00e7\u00e3o (exposicaoSolarCamposTemplate()) e no texto salvo no registro
-// (acaoCalcularExposicaoSolar()). Junta s\u00f3 as partes que vieram preenchidas (ex.: sem o pa\u00eds, ou s\u00f3 com o
+// (calcularExposicaoSolar()). Junta s\u00f3 as partes que vieram preenchidas (ex.: sem o pa\u00eds, ou s\u00f3 com o
 // estado, quando o geocoding n\u00e3o reconhece tudo -- comum em zona rural), e "" quando n\u00e3o tem NENHUMA das
 // tr\u00eas -- quem chama trata esse caso com um texto gen\u00e9rico ("sua localiza\u00e7\u00e3o"), j\u00e1 que a busca pode n\u00e3o
 // ter terminado ainda ou ter falhado.
@@ -3469,7 +3469,7 @@ const state = {
   // cursor na textarea a cada tecla digitada (um render() recria a textarea inteira via innerHTML).
   mealSugestoes: [],
   // Campos do formulário de "Exposição Solar" -- ver exposicaoSolarCamposTemplate()/
-  // acaoCalcularExposicaoSolar()/calcularVitaminaDSol(). Só aparecem quando mealTipo === "Exposição
+  // calcularExposicaoSolar()/calcularVitaminaDSol(). Só aparecem quando mealTipo === "Exposição
   // Solar" (ver acaoSelecionarTipoRefeicao()), mesmo espírito de mealNomeCustom para "Outro".
   exposicaoInicio: "",
   exposicaoFim: "",
@@ -3486,6 +3486,11 @@ const state = {
   // busca falhou -- nesse caso o texto salvo cai pra um genérico "sua localização", sem travar o cálculo
   // do índice UV, que é a parte que realmente importa).
   exposicaoLocalizacaoTexto: null,
+  // v2.67: exposicaoTexto = resumo que aparece sozinho no campo de texto; exposicaoAviso = recado mostrado no
+  // lugar dele enquanto não dá pra calcular. exposicaoCoords = { lat, lon, outro } (outro: cidade escolhida pela
+  // pessoa em "Estava em outro lugar?"); exposicaoUVData = dia a que o exposicaoUVHorario se refere.
+  exposicaoTexto: "", exposicaoAviso: "", exposicaoCoords: null, exposicaoUVData: "",
+  exposicaoBuscaLocal: null, // { termo, status: "" | "buscando" | "erro" | "ok", lista } com a busca de cidade aberta
   // Produtos/receitas cadastrados pela própria pessoa -- ver comentário em CHAVE_PRODUTOS_CUSTOMIZADOS.
   // .map() abaixo: produtos salvos ANTES de existir sincronização com o backend (ver
   // salvarProdutoCustomizadoGoogle) não tinham "id" -- sem um id único, editar ou remover um desses
@@ -5742,6 +5747,7 @@ function acaoSelecionarTipoRefeicao(tipo) {
     acaoObterLocalizacaoExposicao(); // já chama render() internamente
     return;
   }
+  if (tipo === "Exposição Solar") { acaoAtualizarExposicaoSolar(true); return; }
   render();
 }
 // Pede a localização do dispositivo (API padrão do navegador, sem custo) e busca o índice UV real do
@@ -5749,76 +5755,139 @@ function acaoSelecionarTipoRefeicao(tipo) {
 // reais de radiação em vez de só uma curva estimada pela hora do relógio. Se a localização for negada,
 // indisponível, ou a busca do índice UV falhar (sem internet, API fora do ar), cai automaticamente pro
 // modo manual (seleção do céu) sem travar o registro -- ver exposicaoSolarCamposTemplate().
+// exposicaoSeq: cada busca nova (ou a limpeza do formulário) invalida as respostas das anteriores.
+let exposicaoSeq = 0;
 function acaoObterLocalizacaoExposicao() {
-  if (!navigator.geolocation) { state.exposicaoLocalizacaoStatus = "indisponivel"; render(); return; }
+  const seq = ++exposicaoSeq;
+  state.exposicaoBuscaLocal = null;
+  state.exposicaoCoords = null; state.exposicaoLocalizacaoTexto = null;
+  const falhou = (status) => { if (seq !== exposicaoSeq) return; state.exposicaoLocalizacaoStatus = status; acaoAtualizarExposicaoSolar(true); };
+  if (!navigator.geolocation) { falhou("indisponivel"); return; }
   state.exposicaoLocalizacaoStatus = "buscando";
-  state.exposicaoLocalizacaoTexto = null;
-  render();
+  acaoAtualizarExposicaoSolar(true);
   navigator.geolocation.getCurrentPosition(
     (pos) => {
+      if (seq !== exposicaoSeq) return;
       const lat = pos.coords.latitude, lon = pos.coords.longitude;
+      state.exposicaoCoords = { lat: lat, lon: lon, outro: false };
       // Busca a cidade/estado em paralelo ao índice UV, mas trata o resultado separadamente: é só pra
       // EXIBIR de onde veio a exposição (ver buscarLocalizacaoTexto()), então uma falha aqui (ex.: API de
       // geocoding fora do ar) não pode travar o cálculo do índice UV, que é a parte que realmente importa
       // pro resultado -- por isso não usa Promise.all (que rejeitaria os dois se só este falhasse).
-      buscarLocalizacaoTexto(lat, lon).then((loc) => { state.exposicaoLocalizacaoTexto = loc; render(); }).catch(() => {});
-      buscarIndiceUVAtual(lat, lon).then((dados) => {
-        state.exposicaoUVHorario = dados;
-        state.exposicaoLocalizacaoStatus = "ok";
-        render();
-      }).catch(() => { state.exposicaoLocalizacaoStatus = "erro"; render(); });
+      const coords = state.exposicaoCoords;
+      buscarLocalizacaoTexto(lat, lon).then((loc) => { if (state.exposicaoCoords !== coords) return; state.exposicaoLocalizacaoTexto = loc; acaoAtualizarExposicaoSolar(true); }).catch(() => {});
+      carregarSolExposicao();
     },
-    (erro) => { state.exposicaoLocalizacaoStatus = (erro && erro.code === 1) ? "negado" : "indisponivel"; render(); },
+    (erro) => falhou((erro && erro.code === 1) ? "negado" : "indisponivel"),
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
   );
 }
-// Deixa a pessoa pular a localização de propósito (ou voltar pro modo manual mesmo já tendo o índice UV
-// em mãos) sem precisar esperar a permissão do navegador falhar sozinha -- ver exposicaoSolarCamposTemplate().
-function acaoUsarCeuManual() { state.exposicaoLocalizacaoStatus = "manual"; render(); }
-// Lê os campos do formulário de exposição solar, calcula a vitamina D estimada (calcularVitaminaDSol())
-// e monta um item de preview no MESMO formato de um alimento identificado ({label, amount, values}) --
-// é o que permite reaproveitar mealTotal()/acaoSalvarRefeicao() sem duplicar lógica de salvar refeição.
-function acaoCalcularExposicaoSolar() {
-  const inicioEl = document.getElementById("exposicao-inicio");
-  const fimEl = document.getElementById("exposicao-fim");
-  const inicio = inicioEl ? inicioEl.value : "";
-  const fim = fimEl ? fimEl.value : "";
-  state.exposicaoInicio = inicio;
-  state.exposicaoFim = fim;
+// v2.67: índice UV e nuvens do local e da DATA escolhidos (antes usava sempre o sol de hoje, mesmo ao
+// registrar um dia passado).
+function carregarSolExposicao() {
+  const coords = state.exposicaoCoords;
+  if (!coords) return;
+  const seq = ++exposicaoSeq, data = state.mealData || today();
+  state.exposicaoLocalizacaoStatus = "buscando";
+  state.exposicaoUVHorario = null; state.exposicaoUVData = data;
+  acaoAtualizarExposicaoSolar(true);
+  (data === today() ? buscarIndiceUVAtual(coords.lat, coords.lon) : buscarIndiceUVHistorico(coords.lat, coords.lon, data)).then((dados) => {
+    if (seq !== exposicaoSeq) return;
+    if (!dados.uv.some((v) => v != null)) throw new Error("sem índice UV nessa data");
+    state.exposicaoUVHorario = dados;
+    state.exposicaoLocalizacaoStatus = "ok";
+    acaoAtualizarExposicaoSolar(true);
+  }).catch(() => { if (seq !== exposicaoSeq) return; state.exposicaoLocalizacaoStatus = "erro"; acaoAtualizarExposicaoSolar(true); });
+}
+function acaoMudarDataExposicao() {
+  const el = document.getElementById("meal-data");
+  state.mealData = el ? el.value : "";
+  if (state.exposicaoCoords) carregarSolExposicao(); else acaoAtualizarExposicaoSolar(true);
+}
+// "Estava em outro lugar?": o celular só sabe onde está AGORA -- quem registra depois, já em outra cidade,
+// procura aqui a cidade em que tomou sol (busca pública e gratuita da própria Open-Meteo, sem chave).
+function acaoAbrirBuscaLocalExposicao() { state.exposicaoBuscaLocal = { termo: "", status: "", lista: [] }; render(); const el = document.getElementById("exposicao-cidade"); if (el) el.focus(); }
+function acaoFecharBuscaLocalExposicao() { state.exposicaoBuscaLocal = null; render(); }
+async function acaoBuscarCidadeExposicao() {
+  const el = document.getElementById("exposicao-cidade");
+  const termo = el ? el.value.trim() : "";
+  if (termo.length < 2) { toastError("Digite o nome da cidade."); return; }
+  const busca = state.exposicaoBuscaLocal = { termo: termo, status: "buscando", lista: [] };
+  render();
+  try {
+    const resposta = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(termo) + "&count=5&language=pt&format=json");
+    if (!resposta.ok) throw new Error("HTTP " + resposta.status);
+    const dados = await resposta.json();
+    busca.lista = (dados.results || []).map((c) => ({ lat: c.latitude, lon: c.longitude, cidade: c.name || "", estado: c.admin1 || "", pais: c.country || "" }));
+    busca.status = "ok";
+  } catch (err) { busca.status = "erro"; }
+  if (state.exposicaoBuscaLocal === busca) render();
+}
+function acaoEscolherCidadeExposicao(i) {
+  const c = state.exposicaoBuscaLocal && state.exposicaoBuscaLocal.lista[i];
+  if (!c) return;
+  state.exposicaoBuscaLocal = null;
+  state.exposicaoCoords = { lat: c.lat, lon: c.lon, outro: true };
+  state.exposicaoLocalizacaoTexto = { cidade: c.cidade, estado: c.estado, pais: c.pais };
+  carregarSolExposicao();
+}
+function limparExposicaoSolar() {
+  exposicaoSeq++;
+  state.exposicaoInicio = ""; state.exposicaoFim = ""; state.exposicaoCeu = "";
+  state.exposicaoLocalizacaoStatus = "idle"; state.exposicaoUVHorario = null; state.exposicaoLocalizacaoTexto = null;
+  state.exposicaoTexto = ""; state.exposicaoAviso = ""; state.exposicaoCoords = null; state.exposicaoUVData = ""; state.exposicaoBuscaLocal = null;
+}
+// v2.67 (pedido do usuário): sem botão de calcular -- ao informar início e fim, o resumo (local, índice UV e
+// tempo) e a vitamina D aparecem sozinhos. Nos campos de horário atualiza só o texto e o resultado, sem
+// render(), pra não tirar o foco de quem ainda está digitando; com "redesenhar", refaz a tela toda.
+function acaoAtualizarExposicaoSolar(redesenhar) {
+  if (state.mealTipo !== "Exposição Solar") return;
+  const valor = (id, atual) => { const el = document.getElementById(id); return el ? el.value : atual; };
+  state.exposicaoInicio = valor("exposicao-inicio", state.exposicaoInicio);
+  state.exposicaoFim = valor("exposicao-fim", state.exposicaoFim);
+  state.exposicaoCeu = valor("exposicao-ceu", state.exposicaoCeu);
+  // Editando um registro antigo e mudando o horário: só agora precisa da localização.
+  if (!redesenhar && state.exposicaoLocalizacaoStatus === "idle") { acaoObterLocalizacaoExposicao(); return; }
+  calcularExposicaoSolar();
+  if (redesenhar) { render(); return; }
+  const texto = document.getElementById("exposicao-texto"), resultado = document.getElementById("exposicao-resultado");
+  if (texto) { texto.value = state.exposicaoTexto; texto.placeholder = exposicaoPlaceholder(); }
+  if (resultado) resultado.innerHTML = exposicaoSolarPreviewTemplate();
+}
+function exposicaoPlaceholder() { return state.exposicaoAviso || "Preencha o início e o fim: o local, o sol e o tempo da exposição aparecem aqui sozinhos."; }
+// Calcula a vitamina D estimada e monta um item de preview no MESMO formato de um alimento identificado
+// ({label, amount, values}) -- é o que permite reaproveitar mealTotal()/acaoSalvarRefeicao().
+function calcularExposicaoSolar() {
+  state.preview = []; state.mealDescription = ""; state.exposicaoTexto = ""; state.exposicaoAviso = "";
+  const inicio = state.exposicaoInicio, fim = state.exposicaoFim, uv = state.exposicaoUVHorario;
   const tipoPele = state.usuario && state.usuario.tipoPele;
-  if (!tipoPele) { toastError("Cadastre seu tipo de pele no perfil antes de calcular."); return; }
-  if (!inicio || !fim) { toastError("Informe o horário de início e fim da exposição."); return; }
-
-  // Caminho preferido: já temos o índice UV real da localização (ver acaoObterLocalizacaoExposicao()).
-  // Só cai pro modo manual (seleção do céu) quando isso não foi possível.
-  const usandoUV = state.exposicaoLocalizacaoStatus === "ok" && state.exposicaoUVHorario;
-  let resultado, detalheFonte;
+  if (!inicio || !fim) return;
+  if (!tipoPele) { state.exposicaoAviso = "Cadastre seu tipo de pele no perfil para calcular."; return; }
+  if (horaParaDecimal(fim) <= horaParaDecimal(inicio)) { state.exposicaoAviso = "O fim da exposição precisa ser depois do início."; return; }
+  if (state.exposicaoLocalizacaoStatus === "buscando") { state.exposicaoAviso = "Buscando o local e o sol desse horário..."; return; }
+  const usandoUV = state.exposicaoLocalizacaoStatus === "ok" && uv;
+  if (!usandoUV && !state.exposicaoCeu) { state.exposicaoAviso = "Informe abaixo como estava o céu para calcular."; return; }
+  const resultado = usandoUV ? calcularVitaminaDSolPorUV(inicio, fim, uv, tipoPele) : calcularVitaminaDSol(inicio, fim, state.exposicaoCeu, tipoPele);
+  if (!resultado) return;
+  const local = localizacaoTextoFormatada(), periodo = " (" + resultado.minutos + " min)";
+  const linhas = ["Exposição solar de " + inicio + " às " + fim + periodo];
+  if (local) linhas.push("Local: " + local); else if (usandoUV) linhas.push("Local: sua localização");
   if (usandoUV) {
-    resultado = calcularVitaminaDSolPorUV(inicio, fim, state.exposicaoUVHorario, tipoPele);
-    // O sistema informa sozinho a condição do tempo detectada (a partir da cobertura de nuvens do
-    // mesmo local/horário) -- não precisa perguntar pro usuário como estava o céu. Pedido do usuário:
-    // também informa a cidade/estado da localização usada (ver localizacaoTextoFormatada()) -- cai pro
-    // texto genérico "sua localização" se a busca de cidade/estado ainda não terminou ou falhou (não
-    // trava o cálculo do índice UV por causa disso, ver acaoObterLocalizacaoExposicao()).
-    const localTexto = localizacaoTextoFormatada();
-    detalheFonte = (localTexto ? "índice UV real de " + localTexto : "índice UV real da sua localização") + (resultado && resultado.condicaoTempo ? " · " + resultado.condicaoTempo : "");
-  } else {
-    const ceuEl = document.getElementById("exposicao-ceu");
-    const ceu = ceuEl ? ceuEl.value : "";
-    state.exposicaoCeu = ceu;
-    if (!ceu) { toastError("Selecione como estava o céu (ou tente obter sua localização novamente)."); return; }
-    resultado = calcularVitaminaDSol(inicio, fim, ceu, tipoPele);
-    detalheFonte = CEU_LABEL[ceu] + " (informado manualmente)";
-  }
-  if (!resultado) { toastError("O horário de término precisa ser depois do horário de início."); return; }
+    // Índice UV médio da janela inteira (mesmos passos do cálculo da vitamina D).
+    let soma = 0, n = 0;
+    for (let h = horaParaDecimal(inicio); h < horaParaDecimal(fim); h += VITAMINA_D_SOL_PASSO_MIN / 60) { soma += uvIndexNaHora(h, uv); n++; }
+    linhas.push("Índice UV no horário: " + formatNumber(soma / n, 1));
+    if (resultado.condicaoTempo) linhas.push("Tempo: " + resultado.condicaoTempo);
+  } else linhas.push("Tempo: " + CEU_LABEL[state.exposicaoCeu] + " (informado manualmente)");
+  // Edição de um registro criado por um treino: mantém o rótulo original (é ele que liga o registro ao treino).
+  const original = state.mealEditandoId != null ? state.meals.find((m) => m.id === state.mealEditandoId) : null;
+  state.exposicaoTexto = linhas.join("\n");
+  state.mealDescription = linhas.join(" · ");
   state.preview = [{
-    label: "Exposição solar",
-    amount: inicio + "–" + fim + " (" + resultado.minutos + " min) · " + detalheFonte,
+    label: (original && original.detected && original.detected[0]) || "Exposição solar",
+    amount: inicio + "–" + fim + periodo + (local ? " · " + local : ""),
     values: Object.assign({}, emptyNutrients, { vitD: resultado.mcg }),
   }];
-  state.mealDescription = "Exposição solar de " + inicio + " às " + fim + " (" + resultado.minutos + " minutos) · " + detalheFonte;
-  toastSuccess("Vitamina D estimada: " + formatVitaminaDComUI(resultado.mcg, 1) + ".");
-  render();
 }
 function acaoSalvarRefeicao() {
   const descInput = document.getElementById("meal-description");
@@ -5839,10 +5908,11 @@ function acaoSalvarRefeicao() {
   // existe no formulário de refeição NOVA (nunca na edição). Vazio = mantém o comportamento de sempre
   // (hora do registro).
   const horaEl = document.getElementById("meal-hora");
-  const horaInformada = horaEl && horaEl.value ? horaEl.value : "";
+  // Exposição Solar não tem esse campo: vale o início da exposição (v2.67).
+  const horaInformada = state.mealTipo === "Exposição Solar" ? state.exposicaoInicio : horaEl && horaEl.value ? horaEl.value : "";
   const total = mealTotal();
   // Sem textarea de descrição no modo "Exposição Solar" (ver exposicaoSolarCamposTemplate()) -- a
-  // descrição, nesse caso, já foi montada automaticamente em acaoCalcularExposicaoSolar() e guardada
+  // descrição, nesse caso, já foi montada automaticamente em calcularExposicaoSolar() e guardada
   // direto em state.mealDescription, sem precisar de um campo de texto na tela.
   const description = descInput ? descInput.value.trim() : state.mealDescription;
   // Editando uma refeição já registrada (ver acaoEditarRefeicao(), abaixo) -- igual acaoEditarDataRefeicao():
@@ -5884,16 +5954,15 @@ function acaoSalvarRefeicao() {
     state.preview = [];
     state.mealTipo = ""; state.mealNomeCustom = ""; state.mealDescription = ""; state.mealData = ""; state.mealHora = ""; state.mealEditandoId = null; state.mealPosResposta = ""; state.rtAnterior = null; state.rtAtual = null; state.mealRepetidaIgnorada = null;
     acaoFecharSugestoesAlimento();
-    state.exposicaoInicio = ""; state.exposicaoFim = ""; state.exposicaoCeu = "";
-    state.exposicaoLocalizacaoStatus = "idle"; state.exposicaoUVHorario = null; state.exposicaoLocalizacaoTexto = null;
+    limparExposicaoSolar();
     // Limpa os campos na tela também -- render() relê o formulário (captureFormState()) antes de redesenhar.
-    ["meal-description", "meal-data", "meal-hora", "meal-nome-custom"].forEach((idCampo) => { const el = document.getElementById(idCampo); if (el) el.value = ""; });
+    ["meal-description", "meal-data", "meal-hora", "meal-nome-custom", "exposicao-inicio", "exposicao-fim", "exposicao-ceu"].forEach((idCampo) => { const el = document.getElementById(idCampo); if (el) el.value = ""; });
     if (antiga) {
       toastSuccess("Refeição atualizada.");
       sincronizarDiarioKcalDoDia(antiga.date);
     } else {
       toastSuccess(dataRefeicao === today() ? "Refeição registrada no histórico." : "Refeição registrada em " + dateLabel(dataRefeicao) + ".");
-      verificarSugHorarioAposRefeicao(novaRefeicao);
+      if (mealName !== "Exposição Solar") verificarSugHorarioAposRefeicao(novaRefeicao);
     }
     // Se esse dia (ou, numa edição, o dia antigo e/ou o novo) já estiver encerrado no Diário de Kcal,
     // ressincroniza pra refletir o registro atualizado sem precisar clicar manualmente em "Recalcular".
@@ -5920,7 +5989,15 @@ function acaoEditarRefeicao(id) {
   state.preview = (m.alimentos || []).map((a) => ({ label: a.label, amount: a.amount, values: a.values }));
   state.mealDetalheId = null; // fecha o modal de detalhe, se estava aberto, pra não sobrepor com o formulário
   acaoFecharSugestoesAlimento(); // fecha o autocomplete e cancela debounce pendente, se estava aberto
+  limparExposicaoSolar();
+  // Exposição Solar: abre com o horário e o resumo já salvos; só recalcula se a pessoa mudar algo.
+  const janelaSol = m.name === "Exposição Solar" ? /^(\d\d:\d\d)–(\d\d:\d\d)/.exec((m.alimentos && m.alimentos[0] && m.alimentos[0].amount) || "") : null;
+  if (m.name === "Exposição Solar") state.exposicaoTexto = m.description || "";
   render();
+  if (janelaSol) {
+    state.exposicaoInicio = janelaSol[1]; state.exposicaoFim = janelaSol[2];
+    document.getElementById("exposicao-inicio").value = janelaSol[1]; document.getElementById("exposicao-fim").value = janelaSol[2];
+  }
   // captureFormState() (chamado no início do render() acima) recaptura os valores ainda presentes no DOM
   // (do preenchimento anterior, geralmente vazio) ANTES desse preenchimento ter chance de aparecer,
   // sobrescrevendo os campos de state setados acima -- mesmo caso (e mesmo motivo/fix) de
@@ -5954,8 +6031,7 @@ function acaoCancelarEdicaoRefeicao() {
   state.preview = [];
   acaoFecharSugestoesAlimento();
   state.mealTipo = ""; state.mealNomeCustom = ""; state.mealDescription = ""; state.mealData = ""; state.mealHora = "";
-  state.exposicaoInicio = ""; state.exposicaoFim = ""; state.exposicaoCeu = "";
-  state.exposicaoLocalizacaoStatus = "idle"; state.exposicaoUVHorario = null; state.exposicaoLocalizacaoTexto = null;
+  limparExposicaoSolar();
   render();
 }
 function acaoTrocarAbaNutrientes(aba) { state.nutrientAba = aba; render(); }
@@ -6464,8 +6540,8 @@ function submitPerfil() {
 /* ===================== templates ===================== */
 // Versão exibida no menu, na tela de login e em "Sobre o App" (mesmo padrão do Custódia Digital e do app
 // do escritório). Atualizar junto com o CACHE_NAME do sw.js a cada versão publicada.
-const APP_VERSAO = "2.66";
-const APP_VERSAO_DATA = "25/12/2026";
+const APP_VERSAO = "2.67";
+const APP_VERSAO_DATA = "27/12/2026";
 const DEV = { nome: "EFS Technology", lema: "Soluções digitais sob medida", tel: "83 9 99944-7957", wa: "5583999447957", email: "efstechnology.app@gmail.com" };
 function authVersaoTemplate() {
   return '<p class="auth-ver">versão ' + APP_VERSAO + " · © " + new Date().getFullYear() + " NutriTrack<br>Desenvolvido por <b>" + DEV.nome + "</b></p>";
@@ -9141,39 +9217,53 @@ function exposicaoSolarCamposTemplate() {
   const status = state.exposicaoLocalizacaoStatus;
   const usandoUV = status === "ok" && state.exposicaoUVHorario;
   const buscando = status === "buscando";
+  const outro = state.exposicaoCoords && state.exposicaoCoords.outro;
+  const localTexto = localizacaoTextoFormatada();
+  const linkCidade = '<button type="button" class="exposicao-solar-link" onclick="acaoAbrirBuscaLocalExposicao()">';
+  const linkCelular = '<button type="button" class="exposicao-solar-link" onclick="acaoObterLocalizacaoExposicao()">';
 
   let blocoLocalizacao;
   if (buscando) {
-    blocoLocalizacao = '<p class="exposicao-solar-localizacao exposicao-solar-localizacao-buscando">' + icon("sun") + " Obtendo sua localização e o índice UV de hoje...</p>";
+    blocoLocalizacao = '<p class="exposicao-solar-localizacao exposicao-solar-localizacao-buscando">' + icon("sun") + "<span>Buscando o local e o índice UV...</span></p>";
   } else if (usandoUV) {
-    const localTexto = localizacaoTextoFormatada();
-    blocoLocalizacao = '<p class="exposicao-solar-localizacao exposicao-solar-localizacao-ok">' + icon("check") + ' Usando o índice UV real e a condição do tempo (nuvens)' + (localTexto ? " de " + esc(localTexto) : " da sua localização") + ' de hoje -- detectados automaticamente. <button type="button" class="exposicao-solar-link" onclick="acaoUsarCeuManual()">Prefiro informar o céu manualmente</button></p>';
+    blocoLocalizacao = '<p class="exposicao-solar-localizacao exposicao-solar-localizacao-ok">' + icon("check") + "<span>" +
+      (outro ? "Local informado: " + esc(localTexto) + ". " + linkCelular + "Usar o local do celular</button>"
+        : "Local do celular agora" + (localTexto ? ": " + esc(localTexto) : " identificado") + ". " + linkCidade + "Estava em outro lugar?</button>") + "</span></p>";
   } else {
-    const avisos = { negado: "Localização não autorizada.", indisponivel: "Localização indisponível neste dispositivo.", erro: "Não consegui buscar o índice UV agora (sem internet?)." };
+    const avisos = { negado: "Localização não autorizada.", indisponivel: "Localização indisponível neste dispositivo.", erro: "Não consegui buscar o índice UV agora." };
     const aviso = avisos[status] || "";
-    blocoLocalizacao = '<p class="exposicao-solar-localizacao' + (aviso ? " exposicao-solar-localizacao-aviso" : "") + '">' +
-      (aviso ? icon("help") + " " + aviso + " Informe o céu manualmente abaixo, ou " : "") +
-      '<button type="button" class="exposicao-solar-link" onclick="acaoObterLocalizacaoExposicao()">' + (aviso ? "tente de novo" : "usar minha localização pra um cálculo mais preciso") + "</button>." +
-      "</p>";
+    blocoLocalizacao = '<p class="exposicao-solar-localizacao' + (aviso ? " exposicao-solar-localizacao-aviso" : "") + '">' + icon("help") + "<span>" +
+      (aviso ? aviso + " Informe o céu abaixo, " : "") + linkCelular + (aviso ? "tente de novo" : "Usar minha localização") + "</button> ou " + linkCidade + "digite a cidade</button>.</span></p>";
   }
+  const busca = state.exposicaoBuscaLocal;
+  const blocoBusca = !busca ? "" :
+    '<div><label class="meal-form-label" for="exposicao-cidade">Cidade em que você tomou sol</label>' +
+      '<input id="exposicao-cidade" class="meal-input" placeholder="Ex.: Campina Grande" value="' + esc(busca.termo) + '" onkeydown="if(event.key===\'Enter\'){event.preventDefault();acaoBuscarCidadeExposicao();}"/>' +
+      busca.lista.map((c, i) => '<button type="button" class="meal-sugestao-item" onclick="acaoEscolherCidadeExposicao(' + i + ')">' + icon("check") + "<span>" + esc([c.cidade, c.estado, c.pais].filter(Boolean).join(", ")) + "</span></button>").join("") +
+      (busca.status === "ok" && !busca.lista.length ? '<p class="exposicao-solar-localizacao exposicao-solar-localizacao-aviso">Nenhuma cidade encontrada com esse nome.</p>' : "") +
+      (busca.status === "erro" ? '<p class="exposicao-solar-localizacao exposicao-solar-localizacao-aviso">Não consegui buscar a cidade agora.</p>' : "") +
+      '<div class="meal-form-row" style="margin-top:8px"><button type="button" class="btn-ghost-light" ' + (busca.status === "buscando" ? "disabled" : "") + ' onclick="acaoBuscarCidadeExposicao()">' + (busca.status === "buscando" ? "Buscando..." : "Buscar") + "</button>" +
+      '<button type="button" class="btn-ghost-light" onclick="acaoFecharBuscaLocalExposicao()">Cancelar</button></div></div>';
+  // Editando um registro antigo, sem ter mexido em nada ainda: não pede o céu (o resultado salvo continua valendo).
+  const pedirCeu = !usandoUV && !buscando && status !== "idle";
 
   return '' +
     (semTipoPele ?
-      '<p class="exposicao-solar-aviso">' + icon("help") + ' Cadastre seu <button type="button" class="exposicao-solar-link" onclick="acaoAbrirEditarPerfil()">tipo de pele no perfil</button> pra calcular -- é o que mais influencia a velocidade de produção de vitamina D pela pele.</p>'
+      '<p class="exposicao-solar-aviso">' + icon("help") + '<span>Cadastre seu <button type="button" class="exposicao-solar-link" onclick="acaoAbrirEditarPerfil()">tipo de pele no perfil</button> para calcular: é o que mais influencia a velocidade de produção de vitamina D pela pele.</span></p>'
       : "") +
     '<div class="meal-form-row">' +
-      '<div><label class="meal-form-label">Início da exposição</label><input id="exposicao-inicio" type="time" class="meal-input" value="' + esc(state.exposicaoInicio) + '"/></div>' +
-      '<div><label class="meal-form-label">Fim da exposição</label><input id="exposicao-fim" type="time" class="meal-input" value="' + esc(state.exposicaoFim) + '"/></div>' +
+      '<div><label class="meal-form-label">Início da exposição</label><input id="exposicao-inicio" type="time" class="meal-input" value="' + esc(state.exposicaoInicio) + '" onchange="acaoAtualizarExposicaoSolar()"/></div>' +
+      '<div><label class="meal-form-label">Fim da exposição</label><input id="exposicao-fim" type="time" class="meal-input" value="' + esc(state.exposicaoFim) + '" onchange="acaoAtualizarExposicaoSolar()"/></div>' +
     "</div>" +
-    blocoLocalizacao +
-    (!usandoUV && !buscando ?
+    '<div class="meal-description-wrap"><textarea id="exposicao-texto" class="meal-textarea" rows="5" readonly aria-label="Resumo da exposição" placeholder="' + esc(exposicaoPlaceholder()) + '">' + esc(state.exposicaoTexto) + "</textarea></div>" +
+    blocoLocalizacao + blocoBusca +
+    (pedirCeu ?
       '<div><label class="meal-form-label">Como estava o céu?</label>' +
-        '<select id="exposicao-ceu" class="meal-select">' +
+        '<select id="exposicao-ceu" class="meal-select" onchange="acaoAtualizarExposicaoSolar()">' +
           '<option value="">Selecione...</option>' +
           Object.keys(CEU_LABEL).map((c) => '<option value="' + c + '"' + (state.exposicaoCeu === c ? " selected" : "") + ">" + esc(CEU_LABEL[c]) + "</option>").join("") +
         "</select></div>"
-      : "") +
-    '<button class="btn-ghost-light" ' + (semTipoPele || buscando ? "disabled" : "") + ' onclick="acaoCalcularExposicaoSolar()">' + icon("sun") + " Calcular exposição solar</button>";
+      : "");
 }
 // Resultado do cálculo de vitamina D por exposição solar -- no lugar do preview genérico de alimentos
 // (mealPreviewTemplate()), que é focado em kcal/macros, algo que não existe numa exposição solar (só a
@@ -9667,7 +9757,7 @@ async function buscarIndiceUVHistorico(lat, lon, data) {
   return { horarios: dados.hourly.time, uv: dados.hourly.uv_index, nuvens: Array.isArray(dados.hourly.cloud_cover) ? dados.hourly.cloud_cover : [] };
 }
 // Cria o registro de vitamina D no Diário de Refeições a partir de um treino, no MESMO formato usado por
-// "Exposição Solar" (ver acaoCalcularExposicaoSolar()/acaoSalvarRefeicao()) -- reaproveita toda a lógica
+// "Exposição Solar" (ver calcularExposicaoSolar()/acaoSalvarRefeicao()) -- reaproveita toda a lógica
 // de diário/histórico/sincronização já existente. Chamada só depois que o índice UV real (de agora ou
 // histórico) já foi obtido -- ver registrarVitaminaDDoTreino() abaixo.
 function salvarVitaminaDDoTreino(treino, resultado, detalheFonte) {
@@ -10030,7 +10120,7 @@ function sugestaoHorarioTreino(p, meal) {
     dentro: hora != null && hora >= ref + j.min && hora <= ref + j.max };
 }
 function ultimaRefeicaoDeHoje() {
-  return todayMeals().filter((m) => m.time).sort((a, b) => a.time.localeCompare(b.time)).pop() || null;
+  return todayMeals().filter((m) => m.time && m.name !== "Exposição Solar").sort((a, b) => a.time.localeCompare(b.time)).pop() || null;
 }
 // Treino de hoje ainda pendente (nem registrado nem marcado como "não treinei") que vem DEPOIS da refeição.
 function planoHojeAposRefeicao(meal) {
@@ -16719,22 +16809,21 @@ function nutricaoTabTemplate() {
         '<p class="meal-card-desc">' + (editandoRefeicao
           ? "Ajuste o que quiser e salve as alterações. Mudou os alimentos? Recalcule antes de salvar."
           : state.mealTipo === "Exposição Solar"
-          ? "Informe o horário de início e fim da exposição e como estava o céu — calculamos uma estimativa da vitamina D sintetizada pela pele."
+          ? "Informe o início e o fim da exposição. O app identifica o local e o sol daquele horário e estima a vitamina D produzida pela pele."
           : "Escreva naturalmente. Ex.: “1 pão francês, 1 ovo frito e 300 ml de suco de laranja”.") + "</p>" +
         (state.mealTipo === "Exposição Solar" ? "" :
           '<button type="button" class="produto-cadastrar-btn" onclick="acaoAbrirCadastrarProduto()">' + icon("plus") + " Cadastrar prato ou produto no cardápio</button>") +
         '<div class="meal-form">' +
           '<select id="meal-tipo-select" class="meal-select" onchange="acaoSelecionarTipoRefeicao(this.value)">' +
             '<option value="">Selecione a refeição...</option>' +
-            // v2.63: "Exposição Solar" saiu do seletor (já existe pelo treino ao ar livre e dá pra informar
-            // vitamina D em Suplementação) -- só aparece se for a edição de um registro antigo desse tipo.
-            MEAL_TIPOS.filter((t) => t !== "Exposição Solar" || state.mealTipo === t).map((t) => '<option value="' + esc(t) + '"' + (state.mealTipo === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
+            // v2.67 (pedido do usuário): "Exposição Solar" voltou ao seletor (tinha saído na v2.63).
+            MEAL_TIPOS.map((t) => '<option value="' + esc(t) + '"' + (state.mealTipo === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
           "</select>" +
           avisoRefeicaoRepetidaTemplate() +
           sugestaoBotaoTemplate() +
           (state.mealTipo === "Outro" ? '<input id="meal-nome-custom" class="meal-input" placeholder="Nome da refeição" value="' + esc(state.mealNomeCustom) + '"/>' : "") +
-          '<div><label class="meal-form-label">Data</label><input id="meal-data" type="date" class="meal-input" max="' + esc(today()) + '" value="' + esc(state.mealData || today()) + '" onchange="render()"/></div>' +
-          '<div><label class="meal-form-label">Horário' + (editandoRefeicao ? "" : " (opcional)") + '</label><input id="meal-hora" type="time" class="meal-input" value="' + esc(state.mealHora) + '"/></div>' +
+          '<div><label class="meal-form-label">Data</label><input id="meal-data" type="date" class="meal-input" max="' + esc(today()) + '" value="' + esc(state.mealData || today()) + '" onchange="' + (state.mealTipo === "Exposição Solar" ? "acaoMudarDataExposicao()" : "render()") + '"/></div>' +
+          (state.mealTipo === "Exposição Solar" ? "" : '<div><label class="meal-form-label">Horário' + (editandoRefeicao ? "" : " (opcional)") + '</label><input id="meal-hora" type="time" class="meal-input" value="' + esc(state.mealHora) + '"/></div>') +
           (state.mealTipo === "Exposição Solar"
             ? exposicaoSolarCamposTemplate()
             : '<div class="meal-description-wrap">' +
@@ -16744,7 +16833,7 @@ function nutricaoTabTemplate() {
               '<button class="btn-ghost-light" onclick="acaoAnalisar()">' + icon("sparkles") + " Calcular refeição</button>"
           ) +
         "</div>" +
-        (state.mealTipo === "Exposição Solar" ? exposicaoSolarPreviewTemplate() : mealPreviewTemplate()) +
+        (state.mealTipo === "Exposição Solar" ? '<div id="exposicao-resultado">' + exposicaoSolarPreviewTemplate() + "</div>" : mealPreviewTemplate()) +
         (editandoRefeicao ? '<button class="treino-cancelar-btn" onclick="acaoCancelarEdicaoRefeicao()">Cancelar edição</button>' : "") +
         "</aside>" +
         '<div class="history-card"><div class="history-card-head">' +
@@ -17629,6 +17718,8 @@ function captureFormState() {
   if (exposicaoFimEl) state.exposicaoFim = exposicaoFimEl.value;
   const exposicaoCeuEl = document.getElementById("exposicao-ceu");
   if (exposicaoCeuEl) state.exposicaoCeu = exposicaoCeuEl.value;
+  const exposicaoCidadeEl = document.getElementById("exposicao-cidade");
+  if (exposicaoCidadeEl && state.exposicaoBuscaLocal) state.exposicaoBuscaLocal.termo = exposicaoCidadeEl.value;
 
   const produtoNomeEl = document.getElementById("produto-nome");
   if (produtoNomeEl) state.produtoNome = produtoNomeEl.value;
