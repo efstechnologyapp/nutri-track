@@ -6540,8 +6540,8 @@ function submitPerfil() {
 /* ===================== templates ===================== */
 // Versão exibida no menu, na tela de login e em "Sobre o App" (mesmo padrão do Custódia Digital e do app
 // do escritório). Atualizar junto com o CACHE_NAME do sw.js a cada versão publicada.
-const APP_VERSAO = "2.67";
-const APP_VERSAO_DATA = "27/12/2026";
+const APP_VERSAO = "2.68";
+const APP_VERSAO_DATA = "29/12/2026";
 const DEV = { nome: "EFS Technology", lema: "Soluções digitais sob medida", tel: "83 9 99944-7957", wa: "5583999447957", email: "efstechnology.app@gmail.com" };
 function authVersaoTemplate() {
   return '<p class="auth-ver">versão ' + APP_VERSAO + " · © " + new Date().getFullYear() + " NutriTrack<br>Desenvolvido por <b>" + DEV.nome + "</b></p>";
@@ -11711,7 +11711,7 @@ function treinoHistoricoPaginaTemplate() {
   return '' +
     '<section class="medidas-section">' +
       '<h2 class="medidas-section-title">' + icon("history") + " Histórico de treinos</h2>" +
-      '<div class="treino-card-history-scroll">' +
+      '<div class="treino-card-history-scroll" data-keep-scroll="treino-historico">' +
         (days.length
           ? '<div class="history-days-list">' + days.map((date) => treinoHistoryDayCardTemplate(date)).join("") + "</div>"
           : '<p class="history-panel-empty">Seus treinos aparecerão aqui depois do primeiro registro.</p>'
@@ -14638,8 +14638,9 @@ function treinoCardFlipWrapperTemplate() {
 // padrão de acaoCliqueMedidaCard()/acaoCliqueBioCard() (inclusive o "textarea" na lista -- o formulário de
 // "Novo treino" com o campo de observação já não fica mais dentro desse card desde a correção do escopo do
 // flip, mas mantemos aqui por segurança/consistência).
+// v2.68: ".history-day" = os dias da lista do Histórico -- tocar num dia abre/fecha os dados dele, sem virar a página.
 function acaoCliqueTreinoCard(event) {
-  if (event.target.closest("button, a, select, input, textarea")) return;
+  if (event.target.closest("button, a, select, input, textarea, .history-day")) return;
   acaoIrParaPaginaTreino((state.treinoCardPagina + 1) % 2);
 }
 // Vai pra uma página específica do card de Treinos de hoje -- usado pelo toque no card
@@ -17807,12 +17808,13 @@ function render() {
   const rolagens = {};
   document.querySelectorAll("[data-keep-scroll]").forEach((el) => { rolagens[el.getAttribute("data-keep-scroll")] = el.scrollTop; });
   document.getElementById("app").innerHTML = state.usuario ? homeTemplate() : authTemplate();
-  Object.keys(rolagens).forEach((k) => { const el = document.querySelector('[data-keep-scroll="' + k + '"]'); if (el) el.scrollTop = rolagens[k]; });
   sincronizarImpressaoRelatorio();
   ajustarAlturaBioCard();
   ajustarAlturaMedidaCard();
   ajustarAlturaTreinoCard();
   ajustarAlturaResumoCard();
+  // Por último: a lista do Histórico de treinos só rola depois que o card recebe a altura (acima).
+  Object.keys(rolagens).forEach((k) => { const el = document.querySelector('[data-keep-scroll="' + k + '"]'); if (el) el.scrollTop = rolagens[k]; });
 }
 
 /* ===================== instalar como app (PWA) ===================== */
